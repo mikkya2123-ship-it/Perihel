@@ -30,6 +30,7 @@ use crate::core::state::RunningLocalServer;
 use crate::core::skins::{self, ApplySkinOutcome, SavedSkin, SkinSearchResult, SkinTag};
 use crate::core::state::AppState;
 use crate::core::system;
+use crate::core::telemetry;
 use crate::core::updates::{self, UpdateCheckResult};
 use crate::core::versions::{self, VersionCatalog};
 use crate::core::worlds::{self, ScreenshotInfo, WorldBackup, WorldInfo};
@@ -765,12 +766,18 @@ pub struct SettingsPatch {
     pub reduce_motion: bool,
     #[serde(default)]
     pub show_cosmos: Option<bool>,
+    #[serde(default)]
+    pub black_hole_shader: Option<bool>,
     #[serde(default = "default_theme")]
     pub theme: String,
     #[serde(default)]
     pub auto_backup_worlds: Option<bool>,
     #[serde(default)]
     pub update_repo: Option<String>,
+    #[serde(default)]
+    pub telemetry_enabled: Option<bool>,
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[cfg(test)]
@@ -786,6 +793,16 @@ mod settings_patch_tests {
         assert_eq!(patch.default_memory_mb, 4096);
         assert_eq!(patch.theme, "minecraft");
         assert!(patch.show_cosmos.is_none());
+        assert!(patch.black_hole_shader.is_none());
+    }
+
+    #[test]
+    fn accepts_black_hole_shader_flag() {
+        let patch: SettingsPatch = serde_json::from_str(
+            r#"{"defaultMemoryMb":4096,"javaPath":null,"msClientId":"","optimizeJvm":true,"liquidGlass":true,"reduceMotion":false,"blackHoleShader":false,"theme":"observatory"}"#,
+        )
+        .expect("settings patch with blackHoleShader should deserialize");
+        assert_eq!(patch.black_hole_shader, Some(false));
     }
 
     #[test]
@@ -885,6 +902,9 @@ fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> Result<Boo
         if let Some(show_cosmos) = patch.show_cosmos {
             settings.show_cosmos = show_cosmos;
         }
+        if let Some(black_hole_shader) = patch.black_hole_shader {
+            settings.black_hole_shader = black_hole_shader;
+        }
         settings.theme = match patch.theme.as_str() {
             "minecraft" => "minecraft".to_string(),
             "newyear" => "newyear".to_string(),
@@ -895,6 +915,17 @@ fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> Result<Boo
         }
         if let Some(repo_raw) = &patch.update_repo {
             settings.update_repo = to_err(updates::validate_repo(repo_raw))?;
+        }
+        if let Some(te) = patch.telemetry_enabled {
+            settings.telemetry_enabled = te;
+            settings.telemetry_notice_seen = true;
+        }
+        if let Some(lang) = patch.language.as_deref() {
+            settings.language = if lang == "en" {
+                "en".to_string()
+            } else {
+                "ru".to_string()
+            };
         }
         next
     };
@@ -1830,7 +1861,15 @@ fn analyze_crash(state: State<'_, AppState>, instance_id: String) -> Result<Cras
     let inst = state
         .find_instance(&instance_id)
         .ok_or_else(|| "Инстанс не найден".to_string())?;
-    Ok(crash::analyze_instance_crash(&state.paths, &instance_id, &inst.loader))
+    let analysis = crash::analyze_instance_crash(&state.paths, &instance_id, &inst.loader);
+    let settings = state.settings_snapshot();
+    if settings.telemetry_enabled {
+        let player = settings.stored_profile.as_ref().map(|p| p.name.as_str());
+        if let Some(report) = telemetry::build_crash_report(&inst, &analysis, player) {
+            telemetry::spawn_send_if_enabled(settings.telemetry_enabled, &settings.telemetry_url, report);
+        }
+    }
+    Ok(analysis)
 }
 
 #[tauri::command]
@@ -2883,7 +2922,45 @@ fn server_analyze_kick(
     let inst = state
         .find_instance(&instance_id)
         .ok_or_else(|| "Инстанс не найден".to_string())?;
-    Ok(server_sync::analyze_kick_log(&state.paths, &instance_id, &inst.loader))
+    let diag = server_sync::analyze_kick_log(&state.paths, &instance_id, &inst.loader);
+    let settings = state.settings_snapshot();
+    if settings.telemetry_enabled {
+        let player = settings.stored_profile.as_ref().map(|p| p.name.as_str());
+        if let Some(report) = telemetry::build_kick_report(&inst, &diag, player) {
+            telemetry::spawn_send_if_enabled(settings.telemetry_enabled, &settings.telemetry_url, report);
+        }
+    }
+    Ok(diag)
+}
+
+#[tauri::command]
+fn save_telemetry_settings(
+    state: State<'_, AppState>,
+    enabled: bool,
+    notice_seen: Option<bool>,
+) -> Result<BootstrapData, String> {
+    let snapshot = {
+        let guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let mut next = guard.store.clone();
+        next.settings.telemetry_enabled = enabled;
+        next.settings.telemetry_notice_seen = notice_seen.unwrap_or(true);
+        next
+    };
+    to_err(state.write_store(&snapshot))?;
+    {
+        let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        guard.store = snapshot;
+    }
+    to_err(state.bootstrap())
+}
+
+#[tauri::command]
+fn preview_telemetry_sample(
+    state: State<'_, AppState>,
+    instance_id: Option<String>,
+) -> telemetry::TelemetryReport {
+    let inst = instance_id.and_then(|id| state.find_instance(&id));
+    telemetry::sample_report(inst.as_ref())
 }
 
 #[tauri::command]
@@ -3212,6 +3289,7 @@ fn set_instance_skin(
 pub fn run() {
     let base = Paths::default_base();
     let state = AppState::load(base).expect("не удалось инициализировать хранилище Helios");
+    crate::core::http::init_verified_cache(&state.paths.cache_dir());
     tauri::Builder::default()
         .manage(state)
         .invoke_handler(tauri::generate_handler![
@@ -3302,6 +3380,8 @@ pub fn run() {
             cleanup_apply_mods,
             cleanup_restore_mod,
             cleanup_delete_disabled,
+            save_telemetry_settings,
+            preview_telemetry_sample,
             export_instance_mrpack,
             import_instance_mrpack,
             set_instance_skin

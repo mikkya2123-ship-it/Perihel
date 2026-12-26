@@ -1,11 +1,14 @@
 import { icon } from '../icons.js';
 import { esc, copyText, normalizeError, syncRangeTrack } from '../ui.js';
+import { getLang, isEn, t } from '../i18n.js';
 
-const STYLES = [
-  { id: 'observatory', name: 'Обсерватория' },
-  { id: 'minecraft', name: 'Minecraft' },
-  { id: 'newyear', name: 'Новый год' },
-];
+function getStyles() {
+  return [
+    { id: 'observatory', name: t('Обсерватория', 'Observatory') },
+    { id: 'minecraft', name: 'Minecraft' },
+    { id: 'newyear', name: t('Новый год', 'New Year') },
+  ];
+}
 
 function normalizeTheme(value) {
   return value === 'minecraft' || value === 'newyear' ? value : 'observatory';
@@ -13,7 +16,16 @@ function normalizeTheme(value) {
 
 function styleName(value) {
   const id = normalizeTheme(value);
-  return STYLES.find((style) => style.id === id)?.name || STYLES[0].name;
+  const styles = getStyles();
+  return styles.find((style) => style.id === id)?.name || styles[0].name;
+}
+
+function mbUnit() {
+  return isEn() ? 'MB' : 'МБ';
+}
+
+function gbUnit() {
+  return isEn() ? 'GB' : 'ГБ';
 }
 
 export function createSettingsView(ctx) {
@@ -69,9 +81,12 @@ export function createSettingsView(ctx) {
       liquidGlass: Boolean(rootEl.querySelector('#set-glass')?.checked),
       reduceMotion: Boolean(rootEl.querySelector('#set-motion')?.checked),
       showCosmos: s.showCosmos !== false,
+      blackHoleShader: Boolean(rootEl.querySelector('#set-bh-shader')?.checked),
       theme: selectedTheme,
+      language: getLang(),
       autoBackupWorlds: Boolean(rootEl.querySelector('#set-auto-backup')?.checked),
       updateRepo: rootEl.querySelector('#set-update-repo')?.value.trim() || '',
+      telemetryEnabled: Boolean(rootEl.querySelector('#set-telemetry')?.checked),
     };
   }
 
@@ -102,85 +117,100 @@ export function createSettingsView(ctx) {
       liquidGlass: s.liquidGlass !== false,
       reduceMotion: Boolean(s.reduceMotion),
       showCosmos: s.showCosmos !== false,
+      blackHoleShader: s.blackHoleShader !== false,
       theme: normalizeTheme(s.theme),
+      language: s.language === 'en' ? 'en' : 'ru',
       autoBackupWorlds: s.autoBackupWorlds !== false,
       updateRepo: s.updateRepo || '',
+      telemetryEnabled: s.telemetryEnabled !== false,
     };
     const sm = ctx.data.systemMemory || { totalMb: 16384, availableMb: 8192, recommendedMb: 6144, safeMaxMb: 12288 };
     const maxMem = Math.max(2048, Number(sm.safeMaxMb) || 12288);
     const maxGb = Math.max(2, Math.round(maxMem / 1024));
     const presetsMb = [2048, 4096, 6144, 8192, 12288].filter((v) => v <= maxMem);
+    const styles = getStyles();
+    const curLang = getLang();
     selectedTheme = initial.theme;
     dirty = false;
     return `<div class="view view-narrow settings-view">
       <div class="settings-layout">
         <section class="settings-window settings-window-main" aria-labelledby="settings-title">
           <header class="settings-window-head">
-            <h1 id="settings-title">Настройки</h1>
-            <p>Память, Java, профиль и интерфейс. Всё хранится локально в папке Helios и применяется после нажатия «Сохранить настройки».</p>
+            <h1 id="settings-title">${t('Настройки', 'Settings')}</h1>
+            <p>${t('Память, Java, профиль и интерфейс. Всё хранится локально в папке Helios и применяется после нажатия «Сохранить настройки».', 'Memory, Java, profile, and interface. Everything is stored locally in the Helios folder and applied after clicking “Save settings”.')}</p>
           </header>
           <fieldset class="settings-group">
-            <legend>Java и производительность</legend>
+            <legend>${t('Java и производительность', 'Java & performance')}</legend>
             <div class="field">
               <div class="memory-head">
-                <label class="field-label" for="set-memory-num">Память по умолчанию для новых инстансов</label>
-                <span class="memory-readout" data-mem-out>${initial.defaultMemoryMb} МБ</span>
+                <label class="field-label" for="set-memory-num">${t('Память по умолчанию для новых инстансов', 'Default memory for new instances')}</label>
+                <span class="memory-readout" data-mem-out>${initial.defaultMemoryMb} ${mbUnit()}</span>
               </div>
               <div class="memory-range">
-                <span class="range-end">512 МБ</span>
-                <input type="range" id="set-memory" min="512" max="${maxMem}" step="256" value="${Math.min(maxMem, Math.max(512, initial.defaultMemoryMb))}" aria-label="Память по умолчанию">
-                <span class="range-end">${maxGb} ГБ</span>
+                <span class="range-end">512 ${mbUnit()}</span>
+                <input type="range" id="set-memory" min="512" max="${maxMem}" step="256" value="${Math.min(maxMem, Math.max(512, initial.defaultMemoryMb))}" aria-label="${t('Память по умолчанию', 'Default memory')}">
+                <span class="range-end">${maxGb} ${gbUnit()}</span>
                 <input class="input" id="set-memory-num" type="number" min="512" max="${maxMem}" step="256" value="${Math.min(maxMem, initial.defaultMemoryMb)}" style="width:104px;padding:0 8px;text-align:center">
               </div>
               <div class="mem-presets">
-                ${presetsMb.map((v) => `<button type="button" class="mem-preset-btn${v === initial.defaultMemoryMb ? ' is-active' : ''}${v === sm.recommendedMb ? ' is-rec' : ''}" data-mem-preset="${v}">${v / 1024} ГБ${v === sm.recommendedMb ? ' · советуем' : ''}</button>`).join('')}
+                ${presetsMb.map((v) => `<button type="button" class="mem-preset-btn${v === initial.defaultMemoryMb ? ' is-active' : ''}${v === sm.recommendedMb ? ' is-rec' : ''}" data-mem-preset="${v}">${v / 1024} ${gbUnit()}${v === sm.recommendedMb ? t(' · советуем', ' · recommended') : ''}</button>`).join('')}
               </div>
-              <p class="field-hint">На ПК: ${Math.round(sm.totalMb / 1024)} ГБ ОЗУ (свободно ${(sm.availableMb / 1024).toFixed(1)} ГБ). Используется для новых инстансов и модпаков.</p>
+              <p class="field-hint">${t(`На ПК: ${Math.round(sm.totalMb / 1024)} ГБ ОЗУ (свободно ${(sm.availableMb / 1024).toFixed(1)} ГБ). Используется для новых инстансов и модпаков.`, `On this PC: ${Math.round(sm.totalMb / 1024)} GB RAM (${(sm.availableMb / 1024).toFixed(1)} GB free). Used for new instances and modpacks.`)}</p>
             </div>
             <div class="pref-row">
               <div class="pref-copy">
-                <div class="pref-title">Автокопия миров перед обновлением модов</div>
-                <div class="pref-desc">Перед массовым обновлением модов Helios сохраняет резервные копии миров в <code>.helios/world_backups</code>.</div>
+                <div class="pref-title">${t('Автокопия миров перед обновлением модов', 'Auto-backup worlds before mod updates')}</div>
+                <div class="pref-desc">${t('Перед массовым обновлением модов Helios сохраняет резервные копии миров в <code>.helios/world_backups</code>.', 'Before bulk mod updates, Helios backs up your worlds to <code>.helios/world_backups</code>.')}</div>
               </div>
-              <label class="switch"><input type="checkbox" id="set-auto-backup" ${initial.autoBackupWorlds ? 'checked' : ''} aria-label="Автокопия миров"><span class="switch-track"></span></label>
+              <label class="switch"><input type="checkbox" id="set-auto-backup" ${initial.autoBackupWorlds ? 'checked' : ''} aria-label="${t('Автокопия миров', 'Auto-backup worlds')}"><span class="switch-track"></span></label>
             </div>
             <div class="field">
-              <label class="field-label" for="set-java-path">Путь к Java <span class="optional">необязательно</span></label>
-              <input class="input" id="set-java-path" autocomplete="off" spellcheck="false" placeholder="Авто: Java от Mojang" value="${esc(initial.javaPath || '')}">
-              <p class="field-hint">Пусто: Helios сам скачает официальный runtime Mojang под версию игры (Java 8, 17, 21 или 25). Можно указать папку JDK/JRE или путь к java.exe.</p>
+              <label class="field-label" for="set-java-path">${t('Путь к Java', 'Java path')} <span class="optional">${t('необязательно', 'optional')}</span></label>
+              <input class="input" id="set-java-path" autocomplete="off" spellcheck="false" placeholder="${t('Авто: Java от Mojang', 'Auto: Mojang Java')}" value="${esc(initial.javaPath || '')}">
+              <p class="field-hint">${t('Пусто: Helios сам скачает официальный runtime Mojang под версию игры (Java 8, 17, 21 или 25). Можно указать папку JDK/JRE или путь к java.exe.', 'Leave blank to let Helios download the official Mojang runtime for each Minecraft version (Java 8, 17, 21, or 25). You can also pick a JDK/JRE folder or java.exe path.')}</p>
             </div>
             <div class="pref-row">
               <div class="pref-copy">
-                <div class="pref-title">Оптимизированные JVM-флаги</div>
-                <div class="pref-desc">G1GC и параметры пауз для новых инстансов. Для старых версий на Java 8 используется щадящий набор. Отключайте, если настраиваете Java вручную.</div>
+                <div class="pref-title">${t('Оптимизированные JVM-флаги', 'Optimized JVM flags')}</div>
+                <div class="pref-desc">${t('G1GC и параметры пауз для новых инстансов. Для старых версий на Java 8 используется щадящий набор. Отключайте, если настраиваете Java вручную.', 'G1GC and pause tuning for new instances. Older Java 8 versions get a lighter preset. Disable if you tune Java manually.')}</div>
               </div>
-              <label class="switch"><input type="checkbox" id="set-opt-jvm" ${initial.optimizeJvm ? 'checked' : ''} aria-label="Оптимизированные JVM-флаги"><span class="switch-track"></span></label>
+              <label class="switch"><input type="checkbox" id="set-opt-jvm" ${initial.optimizeJvm ? 'checked' : ''} aria-label="${t('Оптимизированные JVM-флаги', 'Optimized JVM flags')}"><span class="switch-track"></span></label>
             </div>
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend>Аккаунт</legend>
+            <legend>${t('Аккаунт', 'Account')}</legend>
             <div class="account-current" style="margin-bottom:16px">
               <span class="account-avatar" aria-hidden="true">${acc.loggedIn ? esc((acc.name || '?').slice(0, 1).toUpperCase()) : icon('user', 18)}</span>
               <div class="account-current-body">
-                <div class="ac-name">${acc.loggedIn ? esc(acc.name) : 'Профиль не выбран'}</div>
-                <div class="ac-meta">${acc.loggedIn ? (acc.offline ? 'Локальный профиль · офлайн-режим' : 'Microsoft-аккаунт · лицензия подтверждена') : 'Войдите, чтобы запускать игру и скачивать официальные файлы'}</div>
+                <div class="ac-name">${acc.loggedIn ? esc(acc.name) : t('Профиль не выбран', 'No profile selected')}</div>
+                <div class="ac-meta">${acc.loggedIn ? (acc.offline ? t('Локальный профиль · офлайн-режим', 'Local profile · offline mode') : t('Microsoft-аккаунт · лицензия подтверждена', 'Microsoft account · license verified')) : t('Войдите, чтобы запускать игру и скачивать официальные файлы', 'Sign in to launch the game and download official files')}</div>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" data-open-account>${icon('user', 14)} ${acc.loggedIn ? 'Сменить' : 'Войти'}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-open-account>${icon('user', 14)} ${acc.loggedIn ? t('Сменить', 'Switch') : t('Войти', 'Sign in')}</button>
             </div>
             <div class="field">
-              <label class="field-label" for="set-client-id">Azure Client ID для входа Microsoft</label>
+              <label class="field-label" for="set-client-id">${t('Azure Client ID для входа Microsoft', 'Azure Client ID for Microsoft sign-in')}</label>
               <input class="input" id="set-client-id" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="${esc(initial.msClientId)}">
-              <p class="field-hint">Публичное приложение Azure с разрешениями <code>XboxLive.signin</code> и <code>offline_access</code>. Client ID не является секретом, но нужен, чтобы Microsoft выдал одноразовый код входа. Его можно также задать переменной окружения <code>HELIOS_MS_CLIENT_ID</code>.</p>
+              <p class="field-hint">${t('Публичное приложение Azure с разрешениями <code>XboxLive.signin</code> и <code>offline_access</code>. Client ID не является секретом, но нужен, чтобы Microsoft выдал одноразовый код входа. Его можно также задать переменной окружения <code>HELIOS_MS_CLIENT_ID</code>.', 'Public Azure app with <code>XboxLive.signin</code> and <code>offline_access</code> permissions. Client ID is not a secret, and can also be supplied via the <code>HELIOS_MS_CLIENT_ID</code> env var.')}</p>
             </div>
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend>Интерфейс</legend>
+            <legend>${t('Интерфейс', 'Interface')}</legend>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Язык', 'Language')}</div>
+                <div class="pref-desc">${t('Переключается мгновенно и сохраняется автоматически.', 'Switches instantly and saves automatically.')}</div>
+              </div>
+              <div class="subtabs" role="group" aria-label="${t('Язык интерфейса', 'Interface language')}">
+                <button type="button" class="subtab${curLang === 'ru' ? ' active' : ''}" data-lang-option="ru" aria-pressed="${curLang === 'ru' ? 'true' : 'false'}">Русский</button>
+                <button type="button" class="subtab${curLang === 'en' ? ' active' : ''}" data-lang-option="en" aria-pressed="${curLang === 'en' ? 'true' : 'false'}">English</button>
+              </div>
+            </div>
             <div class="pref-row style-row">
               <div class="pref-copy">
-                <div class="pref-title">Стиль лаунчера</div>
-                <div class="pref-desc">Три стиля интерфейса. Нажмите на кнопку, чтобы открыть компактную шторку.</div>
+                <div class="pref-title">${t('Стиль лаунчера', 'Launcher theme')}</div>
+                <div class="pref-desc">${t('Три стиля интерфейса. Нажмите на кнопку, чтобы открыть компактную шторку.', 'Three visual styles. Click the button to open the compact drawer.')}</div>
               </div>
               <div class="style-picker" data-style-picker>
                 <button type="button" class="style-picker-btn" data-style-toggle aria-expanded="false" aria-controls="style-drawer">
@@ -189,8 +219,8 @@ export function createSettingsView(ctx) {
                 </button>
                 <div class="style-drawer" id="style-drawer" data-style-drawer aria-hidden="true" inert>
                   <div class="style-drawer-inner">
-                    <div class="style-options" role="group" aria-label="Стили лаунчера">
-                      ${STYLES.map(
+                    <div class="style-options" role="group" aria-label="${t('Стили лаунчера', 'Launcher themes')}">
+                      ${styles.map(
                         (style) => `<button type="button" class="style-option" data-style-option="${style.id}" aria-pressed="${initial.theme === style.id ? 'true' : 'false'}">
                           <span class="style-option-name">${esc(style.name)}</span>
                           <span class="style-check" aria-hidden="true">${icon('check', 14)}</span>
@@ -204,58 +234,76 @@ export function createSettingsView(ctx) {
             <div class="pref-row">
               <div class="pref-copy">
                 <div class="pref-title">Liquid Glass</div>
-                <div class="pref-desc">Преломление фона по краям кнопки «Играть» и поля поиска SolsticeMods. В стиле Minecraft отключено. Без него остаются матовые поверхности без SVG-фильтров: полезно на слабых GPU.</div>
+                <div class="pref-desc">${t('Преломление фона по краям кнопки «Играть» и поля поиска SolsticeMods. В стиле Minecraft отключено. Без него остаются матовые поверхности без SVG-фильтров: полезно на слабых GPU.', 'Edge refraction around the Play button and SolsticeMods search bar. Disabled in the Minecraft theme. Turning it off keeps frosted surfaces without SVG filters — helpful on weaker GPUs.')}</div>
               </div>
               <label class="switch"><input type="checkbox" id="set-glass" ${initial.liquidGlass ? 'checked' : ''} aria-label="Liquid Glass"><span class="switch-track"></span></label>
             </div>
             <div class="pref-row">
               <div class="pref-copy">
-                <div class="pref-title">Уменьшить движение</div>
-                <div class="pref-desc">Отключает плавные переходы, эффект фонаря на ANSI-арте, движение Liquid Glass и пружинное растяжение кнопки «Играть». Системная настройка Windows «Уменьшение анимации» учитывается автоматически.</div>
+                <div class="pref-title">${t('Шейдер фона', 'Launch background shader')}</div>
+                <div class="pref-desc">${t('Динамический фотореалистичный шейдер на экране запуска: чёрная дыра в «Обсерватории», северное сияние в «Новом годе» и парящий RTX-остров в «Minecraft». Отключите на слабом ПК.', 'Dynamic photorealistic shader on the launch screen: black hole in Observatory, northern lights in New Year, and a floating RTX island in Minecraft. Turn off on weaker PCs.')}</div>
               </div>
-              <label class="switch"><input type="checkbox" id="set-motion" ${initial.reduceMotion ? 'checked' : ''} aria-label="Уменьшить движение"><span class="switch-track"></span></label>
+              <label class="switch"><input type="checkbox" id="set-bh-shader" ${initial.blackHoleShader ? 'checked' : ''} aria-label="${t('Шейдер фона', 'Launch background shader')}"><span class="switch-track"></span></label>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Уменьшить движение', 'Reduce motion')}</div>
+                <div class="pref-desc">${t('Отключает плавные переходы, эффект фонаря на ANSI-арте, движение Liquid Glass и пружинное растяжение кнопки «Играть». Системная настройка Windows «Уменьшение анимации» учитывается автоматически.', 'Disables smooth transitions, ANSI lantern lighting, Liquid Glass motion, and spring stretch on the Play button. Windows animation settings are respected automatically.')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-motion" ${initial.reduceMotion ? 'checked' : ''} aria-label="${t('Уменьшить движение', 'Reduce motion')}"><span class="switch-track"></span></label>
             </div>
           </fieldset>
 
           <div class="settings-foot">
-            <span class="dirty-note" data-dirty hidden>Есть несохранённые изменения</span>
+            <span class="dirty-note" data-dirty hidden>${t('Есть несохранённые изменения', 'You have unsaved changes')}</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto">
-              <button type="button" class="btn btn-quiet" data-reset disabled>Сбросить</button>
-              <button type="button" class="btn btn-primary" data-save>${icon('check', 15)} Сохранить настройки</button>
+              <button type="button" class="btn btn-quiet" data-reset disabled>${t('Сбросить', 'Reset')}</button>
+              <button type="button" class="btn btn-primary" data-save>${icon('check', 15)} ${t('Сохранить настройки', 'Save settings')}</button>
             </div>
           </div>
         </section>
 
         <aside class="settings-window settings-window-side" aria-labelledby="settings-system-title">
           <header class="settings-window-head">
-            <h2 id="settings-system-title">Система</h2>
-            <p>Хранилище, источники данных и сведения о приложении.</p>
+            <h2 id="settings-system-title">${t('Система', 'System')}</h2>
+            <p>${t('Хранилище, источники данных и сведения о приложении.', 'Storage, data sources, and app details.')}</p>
           </header>
           <div class="storage-card">
-            <h3>Хранилище Helios</h3>
-            <p class="field-hint" style="margin-bottom:10px">Общие файлы игры: клиент, библиотеки, ресурсы, Java и профили загрузчиков. Каждый инстанс хранит только свои моды, миры и настройки.</p>
+            <h3>${t('Хранилище Helios', 'Helios storage')}</h3>
+            <p class="field-hint" style="margin-bottom:10px">${t('Общие файлы игры: клиент, библиотеки, ресурсы, Java и профили загрузчиков. Каждый инстанс хранит только свои моды, миры и настройки.', 'Shared game files: client, libraries, assets, Java, and loader profiles. Each instance only keeps its own mods, worlds, and configs.')}</p>
             <p class="path-line">${esc(ctx.data.sharedDir || '')}</p>
-            <button type="button" class="btn btn-ghost btn-sm" data-copy-path>${icon('copy', 14)} Скопировать путь</button>
-            <p class="about-line">Настройки и список инстансов: <span class="path-line" style="display:inline">${esc(ctx.data.baseDir || '')}</span></p>
+            <button type="button" class="btn btn-ghost btn-sm" data-copy-path>${icon('copy', 14)} ${t('Скопировать путь', 'Copy path')}</button>
+            <p class="about-line">${t('Настройки и список инстансов:', 'Settings and instance list:')} <span class="path-line" style="display:inline">${esc(ctx.data.baseDir || '')}</span></p>
           </div>
           <div class="storage-card">
-            <h3>Источники</h3>
-            <p class="field-hint" style="margin-bottom:8px"><strong style="color:var(--soft);font-weight:500">Mojang</strong>: версии, клиент, библиотеки, ресурсы и Java runtime. Все файлы проверяются по SHA-1.</p>
-            <p class="field-hint" style="margin-bottom:8px"><strong style="color:var(--soft);font-weight:500">Fabric · Quilt · Forge · NeoForge</strong>: официальные метаданные и установщики загрузчиков.</p>
-            <p class="field-hint"><strong style="color:var(--soft);font-weight:500">Modrinth</strong>: каталог SolsticeMods: поиск, версии, файлы и модпаки. Файлы проверяются по SHA-512.</p>
+            <h3>${t('Источники', 'Sources')}</h3>
+            <p class="field-hint" style="margin-bottom:8px"><strong style="color:var(--soft);font-weight:500">Mojang</strong>: ${t('версии, клиент, библиотеки, ресурсы и Java runtime. Все файлы проверяются по SHA-1.', 'versions, client, libraries, assets, and Java runtime. All files verified with SHA-1.')}</p>
+            <p class="field-hint" style="margin-bottom:8px"><strong style="color:var(--soft);font-weight:500">Fabric · Quilt · Forge · NeoForge</strong>: ${t('официальные метаданные и установщики загрузчиков.', 'official loader metadata and installers.')}</p>
+            <p class="field-hint"><strong style="color:var(--soft);font-weight:500">Modrinth</strong>: ${t('каталог SolsticeMods: поиск, версии, файлы и модпаки. Файлы проверяются по SHA-512.', 'SolsticeMods catalog: search, versions, files, and modpacks. Files verified with SHA-512.')}</p>
           </div>
           <div class="storage-card">
-            <h3>Обновления Helios</h3>
-            <label class="field-label" for="set-update-repo" style="margin-top:6px">GitHub-репозиторий релизов</label>
+            <h3>${t('Обновления Helios', 'Helios updates')}</h3>
+            <label class="field-label" for="set-update-repo" style="margin-top:6px">${t('GitHub-репозиторий релизов', 'GitHub releases repository')}</label>
             <input class="input" id="set-update-repo" autocomplete="off" spellcheck="false" placeholder="mikkya2123-ship-it/Helios-Releases" value="${esc(initial.updateRepo)}">
-            <p class="field-hint" style="margin-top:6px">По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.4')}» в шапке окна.</p>
-            <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" data-open-updater>${icon('refresh', 14)} Проверить сейчас</button>
+            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.5')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.5')}” button in the titlebar.`)}</p>
+            <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" data-open-updater>${icon('refresh', 14)} ${t('Проверить сейчас', 'Check now')}</button>
           </div>
           <div class="storage-card">
-            <h3>О приложении</h3>
-            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.4')} · платформа ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? ' · режим предпросмотра интерфейса' : ''}</p>
-            <p class="about-line">Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, Fabric, Quilt, Forge или NeoForge. Minecraft является товарным знаком Mojang Synergies AB.</p>
-            <p class="about-line">Приватность: Helios не собирает телеметрию. Токены Microsoft живут в памяти до закрытия окна, настройки и инстансы хранятся только на этом компьютере.</p>
+            <h3>${t('Отчёты об ошибках', 'Error reporting')}</h3>
+            <div class="pref-row" style="padding:4px 0 10px;border:0">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Отправлять обезличенные ошибки', 'Send anonymized error reports')}</div>
+                <div class="pref-desc">${t('Только тип ошибки, версия MC/лоадера/Helios и очищенный фрагмент лога (без ника, UUID, токенов, IP, адресов серверов и имени пользователя Windows).', 'Only error type, MC/loader/Helios versions, and a scrubbed log snippet (no nickname, UUID, tokens, IP, server hostnames, or Windows username).')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-telemetry" ${initial.telemetryEnabled ? 'checked' : ''} aria-label="${t('Отправлять обезличенные отчёты об ошибках', 'Send anonymized error reports')}"><span class="switch-track"></span></label>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-preview-telemetry>${icon('log', 14)} ${t('Что отправляется?', 'What is sent?')}</button>
+          </div>
+          <div class="storage-card">
+            <h3>${t('О приложении', 'About')}</h3>
+            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.5')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
+            <p class="about-line">${t('Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, Fabric, Quilt, Forge или NeoForge. Minecraft является товарным знаком Mojang Synergies AB.', 'Unofficial launcher. Not affiliated with Mojang Studios, Microsoft, Modrinth, Fabric, Quilt, Forge, or NeoForge. Minecraft is a trademark of Mojang Synergies AB.')}</p>
+            <p class="about-line">${t('Приватность: токены Microsoft живут в памяти до закрытия окна, настройки и инстансы хранятся локально. Отправка обезличенных отчётов об ошибках отключается переключателем выше.', 'Privacy: Microsoft tokens live in memory until the window closes; settings and instances are stored locally. Anonymized error reports can be disabled using the toggle above.')}</p>
           </div>
         </aside>
       </div>
@@ -268,16 +316,20 @@ export function createSettingsView(ctx) {
     memRange.value = String(Math.min(32768, Math.max(512, initial.defaultMemoryMb)));
     syncRangeTrack(memRange);
     rootEl.querySelector('#set-memory-num').value = String(initial.defaultMemoryMb);
-    rootEl.querySelector('[data-mem-out]').textContent = `${initial.defaultMemoryMb} МБ`;
+    rootEl.querySelector('[data-mem-out]').textContent = `${initial.defaultMemoryMb} ${mbUnit()}`;
     rootEl.querySelector('#set-java-path').value = initial.javaPath || '';
     rootEl.querySelector('#set-client-id').value = initial.msClientId || '';
     rootEl.querySelector('#set-opt-jvm').checked = initial.optimizeJvm;
     rootEl.querySelector('#set-glass').checked = initial.liquidGlass;
     rootEl.querySelector('#set-motion').checked = initial.reduceMotion;
+    const bhShader = rootEl.querySelector('#set-bh-shader');
+    if (bhShader) bhShader.checked = initial.blackHoleShader;
     const autoBk = rootEl.querySelector('#set-auto-backup');
     if (autoBk) autoBk.checked = initial.autoBackupWorlds;
     const updRepo = rootEl.querySelector('#set-update-repo');
     if (updRepo) updRepo.value = initial.updateRepo || '';
+    const tele = rootEl.querySelector('#set-telemetry');
+    if (tele) tele.checked = initial.telemetryEnabled;
     selectedTheme = normalizeTheme(initial.theme);
     syncStyleUi();
     closeDrawer();
@@ -305,7 +357,7 @@ export function createSettingsView(ctx) {
       memRange.value = String(n);
       syncRangeTrack(memRange);
       if (updateInput) memNum.value = String(n);
-      memOut.textContent = `${n} МБ`;
+      memOut.textContent = `${n} ${mbUnit()}`;
       root.querySelectorAll('[data-mem-preset]').forEach((b) => {
         b.classList.toggle('is-active', Number(b.dataset.memPreset) === n);
       });
@@ -331,6 +383,23 @@ export function createSettingsView(ctx) {
       }
       const btn = event.target.closest('button');
       if (!btn) return;
+      if (btn.matches('[data-lang-option]')) {
+        const nextLang = btn.dataset.langOption === 'en' ? 'en' : 'ru';
+        if (nextLang === getLang()) return;
+        const patch = { ...initial, language: nextLang };
+        try {
+          await ctx.saveSettingsPatch(patch);
+          initial = { ...patch };
+          ctx.rerender({ keepScroll: true });
+          requestAnimationFrame(() => {
+            document.querySelector(`[data-lang-option="${nextLang}"]`)?.focus?.({ preventScroll: true });
+          });
+          ctx.toast(nextLang === 'en' ? 'Language switched to English.' : 'Язык переключён на русский.', 'success', 2600);
+        } catch (err) {
+          ctx.toast(normalizeError(err), 'error');
+        }
+        return;
+      }
       if (btn.matches('[data-style-toggle]')) {
         const open = styleRefs()?.picker?.classList.contains('is-open');
         setDrawer(!open);
@@ -351,6 +420,20 @@ export function createSettingsView(ctx) {
         ctx.openChangelogModal?.();
         return;
       }
+      if (btn.matches('[data-preview-telemetry]')) {
+        try {
+          const sample = await ctx.api.invoke('preview_telemetry_sample', { instanceId: ctx.activeInstance?.id || null });
+          ctx.openModal?.({
+            className: 'modal-wide',
+            html: `<header class="modal-head"><div><h2 id="modal-title" class="modal-title">${t('Пример отчёта об ошибке', 'Sample error report')}</h2><p class="modal-sub">${t('Перед отправкой вырезаются ник, UUID, токены, IP, email, адреса Aternos и имя пользователя Windows.', 'Before sending, nickname, UUID, tokens, IP, email, Aternos hostnames, and Windows username are scrubbed.')}</p></div><button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button></header>
+              <div class="modal-body"><pre class="log-box" style="max-height:360px">${esc(JSON.stringify(sample, null, 2))}</pre></div>
+              <footer class="modal-foot"><button type="button" class="btn btn-primary btn-sm" data-close>${t('Понятно', 'Got it')}</button></footer>`,
+          });
+        } catch (err) {
+          ctx.toast(normalizeError(err), 'error');
+        }
+        return;
+      }
       if (btn.matches('[data-open-account]')) {
         ctx.openAccountModal();
         return;
@@ -358,9 +441,9 @@ export function createSettingsView(ctx) {
       if (btn.matches('[data-copy-path]')) {
         try {
           await copyText(ctx.data.sharedDir || '');
-          ctx.toast('Путь скопирован в буфер обмена.', 'success', 2400);
+          ctx.toast(t('Путь скопирован в буфер обмена.', 'Path copied to clipboard.'), 'success', 2400);
         } catch {
-          ctx.toast('Не удалось скопировать путь.', 'error');
+          ctx.toast(t('Не удалось скопировать путь.', 'Could not copy path.'), 'error');
         }
         return;
       }
@@ -372,12 +455,12 @@ export function createSettingsView(ctx) {
         const patch = collect();
         if (!patch) return;
         if (patch.defaultMemoryMb < 512 || patch.defaultMemoryMb > 32768) {
-          ctx.toast('Память должна быть в пределах 512–32768 МБ.', 'error');
+          ctx.toast(t('Память должна быть в пределах 512–32768 МБ.', 'Memory must be between 512 and 32768 MB.'), 'error');
           return;
         }
         btn.disabled = true;
         const original = btn.innerHTML;
-        btn.innerHTML = `${icon('refresh', 15, 'spin')} Сохраняем…`;
+        btn.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Сохраняем…', 'Saving…')}`;
         try {
           await ctx.saveSettingsPatch(patch);
           initial = { ...patch };
@@ -388,7 +471,7 @@ export function createSettingsView(ctx) {
           btn.disabled = false;
           btn.innerHTML = original;
           updateDirty();
-          ctx.toast('Настройки сохранены и применены.', 'success');
+          ctx.toast(t('Настройки сохранены и применены.', 'Settings saved and applied.'), 'success');
         } catch (error) {
           btn.disabled = false;
           btn.innerHTML = original;

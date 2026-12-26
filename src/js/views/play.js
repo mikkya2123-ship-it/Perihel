@@ -1,5 +1,10 @@
 import { icon, instanceArt } from '../icons.js';
+import { t, tp, isEn } from '../i18n.js';
+import { translateBackendText } from '../i18n-backend.js';
 import { openServerModal } from './servers-modal.js';
+import { mountBlackHoleShader, unmountBlackHoleShader } from '../black-hole-shader.js';
+import { mountAuroraShader, unmountAuroraShader } from '../aurora-shader.js';
+import { mountMcIslandShader, unmountMcIslandShader } from '../mc-island-shader.js';
 import {
   esc,
   safeImgUrl,
@@ -8,7 +13,6 @@ import {
   fmtRelative,
   fmtBytes,
   loaderLabel,
-  plural,
   toast,
   normalizeError,
 } from '../ui.js';
@@ -308,26 +312,53 @@ function buildNewYearTreeArt() {
   return treeArtCache;
 }
 
-export function blackHoleStageHtml({ task = null, caption = '', compact = false } = {}) {
-  const isNewYear = document.documentElement.dataset.theme === 'newyear';
-  if (isNewYear) {
-    const tree = buildNewYearTreeArt();
+function ansiBlackHoleArtHtml() {
+  const art = buildBlackHoleArt();
+  return `<div class="ansi-stack">
+    <pre class="ansi-hole">${art.html}</pre>
+    <pre class="ansi-hole ansi-spot">${art.html}</pre>
+  </div>`;
+}
+
+function ansiNewYearTreeHtml() {
+  const tree = buildNewYearTreeArt();
+  return `<div class="ansi-stack ny-tree-stack">
+    <pre class="ansi-hole ny-tree">${tree.html}</pre>
+  </div>`;
+}
+
+export function blackHoleStageHtml({ task = null, caption = '', compact = false, useShader = false } = {}) {
+  const theme = document.documentElement.dataset.theme;
+  if (theme === 'minecraft') {
+    if (!useShader) return '';
+    return `<div class="black-hole-stage is-shader is-mc-island${compact ? ' is-compact' : ''}" aria-hidden="true">
+      <div class="black-hole-art bh-shader-host" data-mc-shader></div>
+      <span class="stage-caption"${task ? ` data-progress-caption-for="${esc(task.taskId)}"` : ''}>${esc(caption)}</span>
+    </div>`;
+  }
+  if (theme === 'newyear') {
+    if (useShader) {
+      return `<div class="black-hole-stage ny-tree-stage is-shader is-aurora${compact ? ' is-compact' : ''}" aria-hidden="true">
+        <div class="black-hole-art bh-shader-host" data-aurora-shader></div>
+        <span class="stage-caption"${task ? ` data-progress-caption-for="${esc(task.taskId)}"` : ''}>${esc(caption)}</span>
+      </div>`;
+    }
     return `<div class="black-hole-stage ny-tree-stage${compact ? ' is-compact' : ''}" aria-hidden="true">
       <div class="black-hole-art ny-tree-art">
-        <div class="ansi-stack ny-tree-stack">
-          <pre class="ansi-hole ny-tree">${tree.html}</pre>
-        </div>
+        ${ansiNewYearTreeHtml()}
       </div>
       <span class="stage-caption"${task ? ` data-progress-caption-for="${esc(task.taskId)}"` : ''}>${esc(caption)}</span>
     </div>`;
   }
-  const art = buildBlackHoleArt();
+  if (useShader) {
+    return `<div class="black-hole-stage is-shader${compact ? ' is-compact' : ''}" aria-hidden="true">
+      <div class="black-hole-art bh-shader-host" data-bh-shader></div>
+      <span class="stage-caption"${task ? ` data-progress-caption-for="${esc(task.taskId)}"` : ''}>${esc(caption)}</span>
+    </div>`;
+  }
   return `<div class="black-hole-stage${compact ? ' is-compact' : ''}" aria-hidden="true">
     <div class="black-hole-art">
-      <div class="ansi-stack">
-        <pre class="ansi-hole">${art.html}</pre>
-        <pre class="ansi-hole ansi-spot">${art.html}</pre>
-      </div>
+      ${ansiBlackHoleArtHtml()}
     </div>
     <span class="stage-caption"${task ? ` data-progress-caption-for="${esc(task.taskId)}"` : ''}>${esc(caption)}</span>
   </div>`;
@@ -339,29 +370,29 @@ function taskPanelHtml(task, active) {
   const isDone = Boolean(ev.done && !ev.error && !task.failed);
   const pct = Math.max(0, Math.min(100, Number(ev.percent) || 0));
   const stageLabels = {
-    manifest: 'Версия',
-    loader: 'Загрузчик',
+    manifest: t('Версия', 'Version'),
+    loader: t('Загрузчик', 'Loader'),
     java: 'Java',
-    client: 'Клиент',
-    libraries: 'Библиотеки',
-    natives: 'Нативы',
-    assets: 'Ресурсы',
-    launch: 'Запуск',
-    done: 'Готово',
-    error: 'Ошибка',
+    client: t('Клиент', 'Client'),
+    libraries: t('Библиотеки', 'Libraries'),
+    natives: t('Нативы', 'Natives'),
+    assets: t('Ресурсы', 'Assets'),
+    launch: t('Запуск', 'Launch'),
+    done: t('Готово', 'Done'),
+    error: t('Ошибка', 'Error'),
   };
   return `<div class="task-panel${isError ? ' is-error' : isDone ? ' is-done' : ''}" data-progress-for="${esc(task.taskId)}" role="status">
     <div class="task-head">
-      <span class="task-stage" data-p-stage>${isError ? 'Ошибка' : isDone ? 'Готово' : esc(stageLabels[ev.stage] || 'Подготовка')}</span>
-      <span class="task-percent" data-p-percent>${isError ? '-' : isDone ? 'Готово' : ev.indeterminate === false ? `${Math.round(pct)}%` : '…'}</span>
+      <span class="task-stage" data-p-stage>${isError ? t('Ошибка', 'Error') : isDone ? t('Готово', 'Done') : esc(stageLabels[ev.stage] || t('Подготовка', 'Preparing'))}</span>
+      <span class="task-percent" data-p-percent>${isError ? '-' : isDone ? t('Готово', 'Done') : ev.indeterminate === false ? `${Math.round(pct)}%` : '…'}</span>
     </div>
-    <p class="task-label" data-p-label>${isError ? 'Не удалось выполнить запуск' : esc(ev.label || 'Получаем описание версии…')}</p>
+    <p class="task-label" data-p-label>${isError ? t('Не удалось выполнить запуск', 'Launch failed') : esc(ev.label || t('Получаем описание версии…', 'Fetching version manifest…'))}</p>
     <div class="task-bar${ev.indeterminate !== false && !ev.done && !isError ? ' indeterminate' : ''}" data-p-bar><i data-p-fill style="width:${ev.indeterminate === false || ev.done ? pct : 0}%"></i></div>
     <div class="task-foot">
-      <span data-p-foot>${isError ? 'Проверьте подключение и попробуйте снова' : ev.total > 0 ? `${fmtBytes(ev.current || 0)} из ${fmtBytes(ev.total)}` : 'Проверка и загрузка официальных файлов'}</span>
-      <span>SHA-1 проверка</span>
+      <span data-p-foot>${isError ? t('Проверьте подключение и попробуйте снова', 'Check your connection and try again') : ev.total > 0 ? t(`${fmtBytes(ev.current || 0)} из ${fmtBytes(ev.total)}`, `${fmtBytes(ev.current || 0)} of ${fmtBytes(ev.total)}`) : t('Проверка и загрузка официальных файлов', 'Verifying and downloading official files')}</span>
+      <span>${t('SHA-1 проверка', 'SHA-1 verified')}</span>
     </div>
-    <p class="task-error" data-p-error ${isError ? '' : 'hidden'}>${isError ? esc(ev.error || 'Неизвестная ошибка') : ''}</p>
+    <p class="task-error" data-p-error ${isError ? '' : 'hidden'}>${isError ? esc(ev.error || t('Неизвестная ошибка', 'Unknown error')) : ''}</p>
   </div>`;
 }
 
@@ -389,11 +420,11 @@ function pickRowHtml(hit, index, installedIds, loadingId) {
   const monogram = esc((hit.title || '?').slice(0, 1).toUpperCase());
   return `<div class="pick-row">
     <span class="mod-icon" data-monogram="${monogram}">${iconUrl ? `<img src="${esc(iconUrl)}" alt="" loading="lazy">` : `<span class="mono">${monogram}</span>`}</span>
-    <button type="button" class="pick-main" data-pick-open="${index}" title="Открыть карточку в SolsticeMods">
+    <button type="button" class="pick-main" data-pick-open="${index}" title="${t('Открыть карточку в SolsticeMods', 'Open in SolsticeMods')}">
       <span class="pick-title">${esc(hit.title)}</span>
       <span class="pick-desc">${esc(hit.description || '')}</span>
     </button>
-    <button type="button" class="pick-action${installed ? ' installed' : ''}" data-pick-install="${index}" aria-label="${installed ? `${esc(hit.title)} уже установлен: открыть карточку` : `Установить ${esc(hit.title)}`}" title="${installed ? 'Установлено · открыть карточку' : type === 'shader' ? 'Установить шейдер' : 'Установить'}" ${busy ? 'disabled' : ''}>
+    <button type="button" class="pick-action${installed ? ' installed' : ''}" data-pick-install="${index}" aria-label="${installed ? t(`${esc(hit.title)} уже установлен: открыть карточку`, `${esc(hit.title)} is already installed: open page`) : t(`Установить ${esc(hit.title)}`, `Install ${esc(hit.title)}`)}" title="${installed ? t('Установлено · открыть карточку', 'Installed · open page') : type === 'shader' ? t('Установить шейдер', 'Install shader') : t('Установить', 'Install')}" ${busy ? 'disabled' : ''}>
       ${busy ? icon('refresh', 15, 'spin') : installed ? icon('check', 15) : icon('plus', 15)}
     </button>
   </div>`;
@@ -412,11 +443,11 @@ export function createPlayView(ctx) {
   }
 
   function captionFor(inst, task, running) {
-    if (running) return 'Minecraft работает';
-    if (task && !task.failed) return 'Подготовка к запуску';
-    if (task?.failed) return 'Запуск остановлен';
-    if (!ctx.data.account.loggedIn) return 'Нужен профиль';
-    return 'Готово к запуску';
+    if (running) return t('Minecraft работает', 'Minecraft is running');
+    if (task && !task.failed) return t('Подготовка к запуску', 'Preparing launch');
+    if (task?.failed) return t('Запуск остановлен', 'Launch stopped');
+    if (!ctx.data.account.loggedIn) return t('Нужен профиль', 'Profile required');
+    return t('Готово к запуску', 'Ready to play');
   }
 
   function render() {
@@ -425,15 +456,15 @@ export function createPlayView(ctx) {
       return `<div class="view play-view">
         <section class="onboarding-hero reveal" style="--i:0">
           <div class="onboarding-copy">
-            <h1>Любая версия Minecraft<br>в одном лаунчере.</h1>
-            <p>Helios запускает Vanilla, Fabric, Quilt, Forge и NeoForge. Моды, шейдеры и ресурспаки ставятся из SolsticeMods в отдельную папку каждой сборки.</p>
+            <h1>${t('Любая версия Minecraft', 'Every Minecraft version')}<br>${t('в одном лаунчере.', 'in one launcher.')}</h1>
+            <p>${t('Helios запускает Vanilla, Fabric, Quilt, Forge и NeoForge. Моды, шейдеры и ресурспаки ставятся из SolsticeMods в отдельную папку каждой сборки.', "Helios launches Vanilla, Fabric, Quilt, Forge, and NeoForge. Mods, shaders, and resource packs install from SolsticeMods into each instance's own folder.")}</p>
             <div class="empty-actions">
-              <button type="button" class="btn btn-primary btn-lg" data-empty-create>${icon('plus', 17)} Создать первый инстанс</button>
-              <button type="button" class="btn btn-ghost btn-lg" data-empty-account>${icon('user', 16)} Настроить профиль</button>
+              <button type="button" class="btn btn-primary btn-lg" data-empty-create>${icon('plus', 17)} ${t('Создать первый инстанс', 'Create first instance')}</button>
+              <button type="button" class="btn btn-ghost btn-lg" data-empty-account>${icon('user', 16)} ${t('Настроить профиль', 'Set up profile')}</button>
             </div>
-            <p class="onboarding-note">Для игры нужна лицензионная копия Minecraft: Java Edition. Helios скачивает официальные файлы Mojang по мере запуска.</p>
+            <p class="onboarding-note">${t('Для игры нужна лицензионная копия Minecraft: Java Edition. Helios скачивает официальные файлы Mojang по мере запуска.', 'Playing requires a licensed copy of Minecraft: Java Edition. Helios downloads official Mojang files when you launch.')}</p>
           </div>
-          ${blackHoleStageHtml({ caption: 'Сборка не создана', compact: true })}
+          ${blackHoleStageHtml({ caption: t('Сборка не создана', 'No instance yet'), compact: true, useShader: ctx.data.settings.blackHoleShader !== false })}
         </section>
       </div>`;
     }
@@ -442,7 +473,7 @@ export function createPlayView(ctx) {
     const task = ctx.state.playTask && ctx.state.playTask.instanceId === active.id ? ctx.state.playTask : null;
     const activeTask = task && !task.failed ? task : null;
     const java = javaMajorFor(active.versionId);
-    const notes = active.notes?.trim() || 'Отдельная сборка: свои моды, миры и настройки, изолированно от остальных инстансов.';
+    const notes = active.notes?.trim() || t('Отдельная сборка: свои моды, миры и настройки, изолированно от остальных инстансов.', 'Isolated instance with its own mods, worlds, and settings.');
     const installedList = ctx.state.installedMods.get(active.id);
     const installedCount = installedList === undefined ? undefined : installedList.filter((m) => m.projectType === 'mod').length;
     const logsOpen = ctx.state.logsOpen === active.id;
@@ -453,17 +484,17 @@ export function createPlayView(ctx) {
 
     const playArea = running
       ? `<div class="launch-actions">
-          <button type="button" class="btn btn-ghost stop-btn btn-lg" data-stop>${icon('stop', 15)} Остановить игру</button>
-          <button type="button" class="btn btn-quiet btn-lg${logsOpen ? ' is-on' : ''}" data-logs aria-expanded="${logsOpen}">${icon('log', 16)} ${logsOpen ? 'Скрыть логи' : 'Логи'}</button>
+          <button type="button" class="btn btn-ghost stop-btn btn-lg" data-stop>${icon('stop', 15)} ${t('Остановить игру', 'Stop game')}</button>
+          <button type="button" class="btn btn-quiet btn-lg${logsOpen ? ' is-on' : ''}" data-logs aria-expanded="${logsOpen}">${icon('log', 16)} ${logsOpen ? t('Скрыть логи', 'Hide logs') : t('Логи', 'Logs')}</button>
         </div>`
       : `<div class="launch-actions">
           <button type="button" class="lg play-btn" data-glass data-glass-pull data-play ${task && !task.failed ? 'disabled' : ''}>
             <span class="lg__warp"></span><span class="lg__tint"></span>
             <span class="play-ic">${task && !task.failed ? icon('refresh', 20, 'spin') : icon('play', 22)}</span>
-            <span class="play-label">${task && !task.failed ? 'Подготовка' : task?.failed ? 'Повторить' : 'Играть'}</span>
+            <span class="play-label">${task && !task.failed ? t('Подготовка', 'Preparing') : task?.failed ? t('Повторить', 'Retry') : t('Играть', 'Play')}</span>
           </button>
-          <button type="button" class="btn btn-ghost btn-lg" data-folder title="Открыть папку сборки">${icon('folder', 16)} Папка</button>
-          <button type="button" class="btn btn-quiet btn-lg" data-edit>${icon('sliders', 16)} Настроить</button>
+          <button type="button" class="btn btn-ghost btn-lg" data-folder title="${t('Открыть папку сборки', 'Open instance folder')}">${icon('folder', 16)} ${t('Папка', 'Folder')}</button>
+          <button type="button" class="btn btn-quiet btn-lg" data-edit>${icon('sliders', 16)} ${t('Настроить', 'Configure')}</button>
         </div>`;
 
     const statusStrip = taskForUi && !taskForUi.failed
@@ -471,14 +502,14 @@ export function createPlayView(ctx) {
       : taskForUi?.failed
         ? taskPanelHtml(taskForUi, active)
         : !ctx.data.account.loggedIn
-          ? `<div class="notice notice-warn">${icon('lock', 17)}<div><strong>Профиль не выбран.</strong> Нажмите «Играть», чтобы войти через Microsoft или создать локальный профиль.</div></div>`
+          ? `<div class="notice notice-warn">${icon('lock', 17)}<div><strong>${t('Профиль не выбран.', 'No profile selected.')}</strong> ${t('Нажмите «Играть», чтобы войти через Microsoft или создать локальный профиль.', 'Click Play to sign in with Microsoft or create a local profile.')}</div></div>`
           : ctx.data.account.offline
             ? `<div class="notice notice-offline">
                 ${icon('info', 17)}
                 <div class="notice-body">
-                  <div><strong>Локальный профиль:</strong> на серверы с <code>online-mode=false</code> и в LAN можно заходить сразу, а для серверов с проверкой лицензии (<code>online-mode=true</code>) нужен вход через Microsoft. Для игры с друзьями в своём мире подойдут <strong>e4mc</strong>, <strong>World Host</strong> или <strong>LAN Server Properties</strong>.</div>
+                  <div>${t('<strong>Локальный профиль:</strong> на серверы с <code>online-mode=false</code> и в LAN можно заходить сразу, а для серверов с проверкой лицензии (<code>online-mode=true</code>) нужен вход через Microsoft. Для игры с друзьями в своём мире подойдут <strong>e4mc</strong>, <strong>World Host</strong> или <strong>LAN Server Properties</strong>.', '<strong>Local profile:</strong> join <code>online-mode=false</code> servers and LAN right away. Licensed servers (<code>online-mode=true</code>) require a Microsoft account. To play with friends in your own world, try <strong>e4mc</strong>, <strong>World Host</strong>, or <strong>LAN Server Properties</strong>.')}</div>
                   <div class="notice-actions">
-                    <button type="button" class="btn btn-ghost btn-sm" data-open-ms-auth>${icon('shield', 14)} Войти через Microsoft</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-open-ms-auth>${icon('shield', 14)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}</button>
                     <button type="button" class="btn btn-quiet btn-sm" data-coop-search="e4mc">${icon('search', 14)} e4mc</button>
                     <button type="button" class="btn btn-quiet btn-sm" data-coop-search="World Host">${icon('search', 14)} World Host</button>
                     <button type="button" class="btn btn-quiet btn-sm" data-coop-search="LAN Server Properties">${icon('search', 14)} LAN Server Properties</button>
@@ -490,13 +521,13 @@ export function createPlayView(ctx) {
     const logsBlock = logsOpen
       ? `<div class="logs-wrap">
           <div class="logs-head">
-            <span>Журнал запуска</span>
+            <span>${t('Журнал запуска', 'Launch log')}</span>
             <div class="logs-head-actions">
-              <span>${running ? 'обновляется' : 'последний запуск'}</span>
-              <button type="button" class="link-btn" data-analyze-crash>${icon('zap', 12)} Разобрать вылет</button>
+              <span>${running ? t('обновляется', 'live') : t('последний запуск', 'last launch')}</span>
+              <button type="button" class="link-btn" data-analyze-crash>${icon('zap', 12)} ${t('Разобрать вылет', 'Analyze crash')}</button>
             </div>
           </div>
-          <div class="log-box" data-log-box="${esc(active.id)}" tabindex="0" aria-label="Журнал запуска Minecraft">${logLines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>
+          <div class="log-box" data-log-box="${esc(active.id)}" tabindex="0" aria-label="${t('Журнал запуска Minecraft', 'Minecraft launch log')}">${logLines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>
         </div>`
       : '';
 
@@ -508,26 +539,26 @@ export function createPlayView(ctx) {
             <span><b>Minecraft</b> ${esc(active.versionId)}</span>
             <span><b>${esc(loaderLabel(active.loader))}</b>${active.loaderVersion ? ` ${esc(active.loaderVersion)}` : ''}</span>
             <span><b>Java</b> ${java}</span>
-            ${running ? `<span class="spec-running">запущен${runningInfo?.pid ? ` · PID ${runningInfo.pid}` : ''}</span>` : ''}
+            ${running ? `<span class="spec-running">${t('запущен', 'running')}${runningInfo?.pid ? ` · PID ${runningInfo.pid}` : ''}</span>` : ''}
           </div>
           <p class="instance-notes">${esc(notes)}</p>
           ${playArea}
           <div class="launch-meta">
-            <span><span class="meta-k">Последний запуск</span> <strong>${esc(fmtRelative(active.lastPlayed))}</strong></span>
-            <span><span class="meta-k">Память</span> <strong>${active.memoryMb} МБ</strong></span>
-            <span><span class="meta-k">Модов</span> <strong data-mods-count>${installedCount === undefined ? '…' : installedCount}</strong></span>
-            <span><span class="meta-k">Наиграно</span> <strong>${esc(fmtPlaytime(active.playtimeSecs) === '-' ? '0 мин' : fmtPlaytime(active.playtimeSecs))}${active.launchCount ? ` · ${active.launchCount} зап.` : ''}</strong></span>
+            <span><span class="meta-k">${t('Последний запуск', 'Last played')}</span> <strong>${esc(fmtRelative(active.lastPlayed))}</strong></span>
+            <span><span class="meta-k">${t('Память', 'Memory')}</span> <strong>${active.memoryMb} ${t('МБ', 'MB')}</strong></span>
+            <span><span class="meta-k">${t('Модов', 'Mods')}</span> <strong data-mods-count>${installedCount === undefined ? '…' : installedCount}</strong></span>
+            <span><span class="meta-k">${t('Наиграно', 'Playtime')}</span> <strong>${esc(fmtPlaytime(active.playtimeSecs) === '-' ? t('0 мин', '0 min') : fmtPlaytime(active.playtimeSecs))}${active.launchCount ? ` · ${active.launchCount} ${tp(active.launchCount, ['зап.', 'зап.', 'зап.'], 'launch', 'launches')}` : ''}</strong></span>
           </div>
           <div class="quick-links">
-            <button type="button" class="link-btn" data-go-worlds>${icon('globe', 13)} Миры и копии</button>
-            <button type="button" class="link-btn" data-go-shots>${icon('camera', 13)} Скриншоты</button>
-            <button type="button" class="link-btn" data-analyze-crash>${icon('zap', 13)} Проверить логи</button>
+            <button type="button" class="link-btn" data-go-worlds>${icon('globe', 13)} ${t('Миры и копии', 'Worlds & backups')}</button>
+            <button type="button" class="link-btn" data-go-shots>${icon('camera', 13)} ${t('Скриншоты', 'Screenshots')}</button>
+            <button type="button" class="link-btn" data-analyze-crash>${icon('zap', 13)} ${t('Проверить логи', 'Check logs')}</button>
           </div>
           ${statusStrip}
           ${logsBlock}
         </div>
         <div class="hole-col reveal" style="--i:1">
-          ${blackHoleStageHtml({ task: activeTask, caption })}
+          ${blackHoleStageHtml({ task: activeTask, caption, useShader: ctx.data.settings.blackHoleShader !== false })}
         </div>
       </section>
 
@@ -545,8 +576,8 @@ export function createPlayView(ctx) {
     const list = ctx.data.instances.slice(0, 4);
     return `<div class="lower-col">
       <div class="section-head">
-        <h2 class="section-title">Ваши инстансы <span class="hint">${ctx.data.instances.length} ${plural(ctx.data.instances.length, ['сборка', 'сборки', 'сборок'])}</span></h2>
-        <button type="button" class="link-btn" data-action="all-instances">Все инстансы</button>
+        <h2 class="section-title">${t('Ваши инстансы', 'Your instances')} <span class="hint">${ctx.data.instances.length} ${tp(ctx.data.instances.length, ['сборка', 'сборки', 'сборок'], 'instance', 'instances')}</span></h2>
+        <button type="button" class="link-btn" data-action="all-instances">${t('Все инстансы', 'All instances')}</button>
       </div>
       <div class="instance-list">
         ${list
@@ -556,11 +587,11 @@ export function createPlayView(ctx) {
             return `<button type="button" class="pick-instance${isAct ? ' is-active' : ''}" data-pick-instance="${esc(inst.id)}">
               ${art(inst, 46)}
               <span class="pi-body">
-                <span class="pi-name"><span class="pi-name-text">${esc(inst.name)}</span>${isAct ? '<span class="pi-now">активная</span>' : ''}</span>
+                <span class="pi-name"><span class="pi-name-text">${esc(inst.name)}</span>${isAct ? `<span class="pi-now">${t('активная', 'active')}</span>` : ''}</span>
                 <span class="pi-meta">${esc(loaderLabel(inst.loader))}${inst.loaderVersion ? ` ${esc(inst.loaderVersion)}` : ''} · ${esc(inst.versionId)}</span>
               </span>
               <span class="pi-side">
-                <span class="pi-time">${live ? 'запущен сейчас' : esc(fmtRelative(inst.lastPlayed))}</span>
+                <span class="pi-time">${live ? t('запущен сейчас', 'running now') : esc(fmtRelative(inst.lastPlayed))}</span>
                 <span class="pi-sub">${esc(fmtPlaytime(inst.playtimeSecs))}</span>
               </span>
             </button>`;
@@ -579,10 +610,10 @@ export function createPlayView(ctx) {
               const ping = ctx.state.serverPings.get(srv.address);
               const statusCls = !ping ? 'is-pending' : ping.online ? 'is-online' : 'is-offline';
               const statusText = !ping
-                ? 'проверяем…'
+                ? t('проверяем…', 'checking…')
                 : ping.online
-                  ? `${ping.playersOnline}/${ping.playersMax}${ping.latencyMs !== null && ping.latencyMs !== undefined ? ` · ${ping.latencyMs} мс` : ''}`
-                  : ping.error || 'офлайн';
+                  ? `${ping.playersOnline}/${ping.playersMax}${ping.latencyMs !== null && ping.latencyMs !== undefined ? ` · ${ping.latencyMs} ${t('мс', 'ms')}` : ''}`
+                  : translateBackendText(ping.error) || t('офлайн', 'offline');
               const fav = ping?.favicon && safeImgUrl(ping.favicon);
               return `<article class="server-card ${statusCls}">
                 <span class="server-fav">${fav ? `<img src="${esc(fav)}" alt="">` : icon('server', 18)}</span>
@@ -595,22 +626,22 @@ export function createPlayView(ctx) {
                   ${ping?.motd ? `<div class="server-motd">${esc(ping.motd)}</div>` : ''}
                 </div>
                 <div class="server-actions">
-                  <button type="button" class="btn btn-primary btn-sm" data-join-server="${esc(srv.address)}" data-server-inst="${esc(srv.instanceId || '')}" title="Запустить и сразу подключиться">${icon('play', 12)} Войти</button>
-                  <button type="button" class="icon-btn" data-open-srv-hub="${esc(srv.id)}" title="Открыть в разделе Серверы">${icon('sliders', 13)}</button>
-                  <button type="button" class="icon-btn" data-edit-server="${esc(srv.id)}" title="Изменить">${icon('edit', 13)}</button>
-                  <button type="button" class="icon-btn" data-del-server="${esc(srv.id)}" title="Удалить">${icon('trash', 13)}</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-join-server="${esc(srv.address)}" data-server-inst="${esc(srv.instanceId || '')}" title="${t('Запустить и сразу подключиться', 'Launch and join immediately')}">${icon('play', 12)} ${t('Войти', 'Join')}</button>
+                  <button type="button" class="icon-btn" data-open-srv-hub="${esc(srv.id)}" title="${t('Открыть в разделе Серверы', 'Open in Servers')}">${icon('sliders', 13)}</button>
+                  <button type="button" class="icon-btn" data-edit-server="${esc(srv.id)}" title="${t('Изменить', 'Edit')}">${icon('edit', 13)}</button>
+                  <button type="button" class="icon-btn" data-del-server="${esc(srv.id)}" title="${t('Удалить', 'Delete')}">${icon('trash', 13)}</button>
                 </div>
               </article>`;
             })
             .join('')}
         </div>`
-      : `<div class="empty-block servers-empty">${icon('server', 18)}<span>Добавьте любимые серверы — Helios покажет онлайн, пинг и подключит в один клик.</span></div>`;
+      : `<div class="empty-block servers-empty">${icon('server', 18)}<span>${t('Добавьте любимые серверы — Helios покажет онлайн, пинг и подключит в один клик.', 'Add your favorite servers — Helios shows online players, ping, and connects in one click.')}</span></div>`;
     return `<div class="section-head">
-        <h2 class="section-title">Избранные серверы <span class="hint">${servers.length ? `${servers.length} сохран.` : 'онлайн и пинг'}</span></h2>
+        <h2 class="section-title">${t('Избранные серверы', 'Favorite servers')} <span class="hint">${servers.length ? t(`${servers.length} сохран.`, `${servers.length} saved`) : t('онлайн и пинг', 'online & ping')}</span></h2>
         <div class="servers-head-actions">
-          <button type="button" class="link-btn" data-open-servers-hub>${icon('server', 12)} Все серверы</button>
-          ${servers.length ? `<button type="button" class="link-btn" data-ping-all>${icon('refresh', 12)} Обновить пинг</button>` : ''}
-          <button type="button" class="btn btn-ghost btn-sm" data-add-server>${icon('plus', 13)} Добавить сервер</button>
+          <button type="button" class="link-btn" data-open-servers-hub>${icon('server', 12)} ${t('Все серверы', 'All servers')}</button>
+          ${servers.length ? `<button type="button" class="link-btn" data-ping-all>${icon('refresh', 12)} ${t('Обновить пинг', 'Refresh ping')}</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" data-add-server>${icon('plus', 13)} ${t('Добавить сервер', 'Add server')}</button>
         </div>
       </div>
       ${listHtml}`;
@@ -625,7 +656,7 @@ export function createPlayView(ctx) {
           const res = await ctx.api.invoke('ping_server', { address: srv.address });
           ctx.state.serverPings.set(srv.address, res);
         } catch {
-          ctx.state.serverPings.set(srv.address, { address: srv.address, online: false, error: 'ошибка опроса' });
+          ctx.state.serverPings.set(srv.address, { address: srv.address, online: false, error: t('ошибка опроса', 'ping failed') });
         }
         if (rootEl?.isConnected && ctx.state.route === 'launch') {
           const section = rootEl.querySelector('.servers-section');
@@ -638,8 +669,8 @@ export function createPlayView(ctx) {
   function renderPicksPanel() {
     return `<div class="lower-col">
       <div class="section-head">
-        <h2 class="section-title">SolsticeMods <span class="hint">${active.loader === 'vanilla' ? 'шейдеры для вашей версии' : `подборка для ${esc(loaderLabel(active.loader))} ${esc(active.versionId)}`}</span></h2>
-        <button type="button" class="link-btn" data-action="open-catalog">Весь каталог</button>
+        <h2 class="section-title">SolsticeMods <span class="hint">${active.loader === 'vanilla' ? t('шейдеры для вашей версии', 'shaders for your version') : t(`подборка для ${esc(loaderLabel(active.loader))} ${esc(active.versionId)}`, `picks for ${esc(loaderLabel(active.loader))} ${esc(active.versionId)}`)}</span></h2>
+        <button type="button" class="link-btn" data-action="open-catalog">${t('Весь каталог', 'Browse all')}</button>
       </div>
       <div class="pick-list" id="play-picks" aria-busy="true">
         ${picksSkeleton()}
@@ -658,13 +689,13 @@ export function createPlayView(ctx) {
       return;
     }
     if (picksStatus === 'error') {
-      box.innerHTML = `<div class="empty-block">${icon('cloud-off', 20)}<span>${esc(currentPicks.error || 'SolsticeMods сейчас недоступен.')}</span><button type="button" class="btn btn-ghost btn-sm" data-picks-retry>${icon('refresh', 14)} Повторить</button></div>`;
+      box.innerHTML = `<div class="empty-block">${icon('cloud-off', 20)}<span>${esc(currentPicks.error || t('SolsticeMods сейчас недоступен.', 'SolsticeMods is currently unavailable.'))}</span><button type="button" class="btn btn-ghost btn-sm" data-picks-retry>${icon('refresh', 14)} ${t('Повторить', 'Retry')}</button></div>`;
       return;
     }
     if (!currentPicks.hits.length) {
       box.innerHTML = active.loader === 'vanilla'
-        ? `<div class="empty-block"><span>Для этой версии пока нет шейдеров в SolsticeMods. Загляните в полный каталог: там моды, ресурспаки и модпаки.</span><button type="button" class="link-btn" data-action="open-catalog">Открыть SolsticeMods</button></div>`
-        : `<div class="empty-block"><span>Для ${esc(loaderLabel(active.loader))} ${esc(active.versionId)} пока нет популярных модов в SolsticeMods. Откройте каталог, чтобы посмотреть другие версии и сборки.</span><button type="button" class="link-btn" data-action="open-catalog">Открыть SolsticeMods</button></div>`;
+        ? `<div class="empty-block"><span>${t('Для этой версии пока нет шейдеров в SolsticeMods. Загляните в полный каталог: там моды, ресурспаки и модпаки.', 'No shaders for this version on SolsticeMods yet. Browse the full catalog for mods, resource packs, and modpacks.')}</span><button type="button" class="link-btn" data-action="open-catalog">${t('Открыть SolsticeMods', 'Open SolsticeMods')}</button></div>`
+        : `<div class="empty-block"><span>${t(`Для ${esc(loaderLabel(active.loader))} ${esc(active.versionId)} пока нет популярных модов в SolsticeMods. Откройте каталог, чтобы посмотреть другие версии и сборки.`, `No popular mods for ${esc(loaderLabel(active.loader))} ${esc(active.versionId)} on SolsticeMods yet. Open the catalog to browse other versions and packs.`)}</span><button type="button" class="link-btn" data-action="open-catalog">${t('Открыть SolsticeMods', 'Open SolsticeMods')}</button></div>`;
       return;
     }
     box.innerHTML = currentPicks.hits.map((hit, i) => pickRowHtml(hit, i, installedIds, currentPicks.loadingId)).join('');
@@ -868,9 +899,10 @@ export function createPlayView(ctx) {
     });
 
     const stage = root.querySelector('.black-hole-stage');
-    const artEl = stage?.querySelector('.black-hole-art');
-    const field = stage?.querySelector('.ansi-stack');
-    if (artEl && field) {
+    const bindAnsiSpotlight = (st) => {
+      const artEl = st?.querySelector('.black-hole-art');
+      const field = st?.querySelector('.ansi-stack');
+      if (!artEl || !field) return;
       artEl.addEventListener('pointermove', (event) => {
         if (
           document.body.classList.contains('reduce-motion') ||
@@ -890,6 +922,40 @@ export function createPlayView(ctx) {
         field.style.removeProperty('--spot-x');
         field.style.removeProperty('--spot-y');
       });
+    };
+    const shaderHost = stage?.querySelector('[data-bh-shader]');
+    const auroraHost = stage?.querySelector('[data-aurora-shader]');
+    const mcHost = stage?.querySelector('[data-mc-shader]');
+    if (shaderHost) {
+      const fallbackToAnsi = () => {
+        if (!stage?.isConnected) return;
+        stage.classList.remove('is-shader');
+        shaderHost.classList.remove('bh-shader-host');
+        shaderHost.removeAttribute('data-bh-shader');
+        shaderHost.innerHTML = ansiBlackHoleArtHtml();
+        bindAnsiSpotlight(stage);
+      };
+      const mounted = mountBlackHoleShader(shaderHost, { onFallback: fallbackToAnsi });
+      if (!mounted) fallbackToAnsi();
+    } else if (auroraHost) {
+      const fallbackToTree = () => {
+        if (!stage?.isConnected) return;
+        stage.classList.remove('is-shader', 'is-aurora');
+        auroraHost.classList.remove('bh-shader-host');
+        auroraHost.classList.add('ny-tree-art');
+        auroraHost.removeAttribute('data-aurora-shader');
+        auroraHost.innerHTML = ansiNewYearTreeHtml();
+      };
+      const mounted = mountAuroraShader(auroraHost, { onFallback: fallbackToTree });
+      if (!mounted) fallbackToTree();
+    } else if (mcHost) {
+      const hideOnFail = () => {
+        stage?.remove();
+      };
+      const mounted = mountMcIslandShader(mcHost, { onFallback: hideOnFail });
+      if (!mounted) hideOnFail();
+    } else {
+      bindAnsiSpotlight(stage);
     }
 
     void refreshModsCount();
@@ -897,5 +963,11 @@ export function createPlayView(ctx) {
     if ((ctx.data.settings.servers || []).length) void pingAllServers();
   }
 
-  return { render, mount };
+  function unmount() {
+    unmountBlackHoleShader();
+    unmountAuroraShader();
+    unmountMcIslandShader();
+  }
+
+  return { render, mount, unmount };
 }

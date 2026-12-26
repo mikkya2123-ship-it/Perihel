@@ -13,11 +13,23 @@ const store = {
     liquidGlass: true,
     reduceMotion: false,
     showCosmos: true,
+    blackHoleShader: true,
     theme: 'observatory',
+    language: (() => {
+      try {
+        const q = new URLSearchParams(location.search).get('lang');
+        return q === 'en' || q === 'ru' ? q : 'ru';
+      } catch {
+        return 'ru';
+      }
+    })(),
     activeInstance: 'a3f1c2d4-0001-4a1b-9c3d-111111111111',
     activeSkin: null,
     updateRepo: '',
     autoBackupWorlds: true,
+    telemetryEnabled: true,
+    telemetryNoticeSeen: true,
+    telemetryUrl: '',
     servers: [
       {
         id: 'srv-aternos',
@@ -700,7 +712,7 @@ function bootstrap() {
         }
       : { loggedIn: false, kind: '', name: '', uuid: '', offline: false, ownsLicense: false, sessionExpiresAt: null, rememberedName: null, rememberedKind: null },
     running: [...store.running.entries()].map(([instanceId, r]) => ({ instanceId, pid: r.pid, startedAt: r.startedAt })),
-    launcherVersion: '1.0.4',
+    launcherVersion: '1.0.5',
     sharedDir: 'C:\\Users\\Nova\\AppData\\Roaming\\Helios\\shared',
     baseDir: 'C:\\Users\\Nova\\AppData\\Roaming\\Helios',
     platform: 'windows-x64',
@@ -797,8 +809,12 @@ const handlers = {
       if (typeof patch.liquidGlass === 'boolean') store.settings.liquidGlass = patch.liquidGlass;
       if (typeof patch.reduceMotion === 'boolean') store.settings.reduceMotion = patch.reduceMotion;
       if (typeof patch.showCosmos === 'boolean') store.settings.showCosmos = patch.showCosmos;
+      if (typeof patch.blackHoleShader === 'boolean') store.settings.blackHoleShader = patch.blackHoleShader;
       if (typeof patch.theme === 'string') {
         store.settings.theme = ['minecraft', 'newyear'].includes(patch.theme) ? patch.theme : 'observatory';
+      }
+      if (typeof patch.language === 'string') {
+        store.settings.language = patch.language === 'en' ? 'en' : 'ru';
       }
     }
     return bootstrap();
@@ -1018,8 +1034,8 @@ const handlers = {
       configured: true,
       isDefaultRepo: !store.settings.updateRepo,
       repo,
-      currentVersion: '1.0.4',
-      latestVersion: '1.0.4',
+      currentVersion: '1.0.5',
+      latestVersion: '1.0.5',
       hasUpdate: false,
     };
   },
@@ -1029,6 +1045,27 @@ const handlers = {
   async save_update_repo({ repo }) {
     store.settings.updateRepo = String(repo || '').trim();
     return bootstrap();
+  },
+  async save_telemetry_settings({ enabled, noticeSeen }) {
+    store.settings.telemetryEnabled = Boolean(enabled);
+    store.settings.telemetryNoticeSeen = noticeSeen !== false;
+    return bootstrap();
+  },
+  async preview_telemetry_sample() {
+    return {
+      eventKind: 'crash',
+      crashKind: 'missing_mod',
+      exitCode: 1,
+      launcherVersion: '1.0.5',
+      os: 'windows-x86_64',
+      mcVersion: '1.20.1',
+      loader: 'forge',
+      loaderVersion: '47.4.32',
+      headline: 'Не хватает мода carry-on',
+      summary: 'пример очищенного отчёта',
+      missingMods: ['carry-on'],
+      logTail: 'Setting user: <PLAYER>\nPath: C:\\Users\\<USER>\\...\nServer: <SERVER_HOST> (<IP>)',
+    };
   },
   async analyze_crash() {
     const params = new URLSearchParams(location.search);

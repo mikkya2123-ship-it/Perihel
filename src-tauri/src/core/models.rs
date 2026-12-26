@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const LAUNCHER_VERSION: &str = "1.0.4";
+pub const LAUNCHER_VERSION: &str = "1.0.5";
 
 fn default_true() -> bool {
     true
@@ -134,6 +134,10 @@ fn default_theme() -> String {
     "observatory".to_string()
 }
 
+fn default_language() -> String {
+    "ru".to_string()
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -151,8 +155,12 @@ pub struct Settings {
     pub reduce_motion: bool,
     #[serde(default = "default_true")]
     pub show_cosmos: bool,
+    #[serde(default = "default_true")]
+    pub black_hole_shader: bool,
     #[serde(default = "default_theme")]
     pub theme: String,
+    #[serde(default = "default_language")]
+    pub language: String,
     #[serde(default)]
     pub active_instance: Option<String>,
     #[serde(default)]
@@ -165,6 +173,12 @@ pub struct Settings {
     pub update_repo: String,
     #[serde(default = "default_true")]
     pub auto_backup_worlds: bool,
+    #[serde(default = "default_true")]
+    pub telemetry_enabled: bool,
+    #[serde(default)]
+    pub telemetry_notice_seen: bool,
+    #[serde(default)]
+    pub telemetry_url: String,
     #[serde(default)]
     pub servers: Vec<FavoriteServer>,
 }
@@ -179,13 +193,18 @@ impl Default for Settings {
             liquid_glass: true,
             reduce_motion: false,
             show_cosmos: true,
+            black_hole_shader: true,
             theme: default_theme(),
+            language: default_language(),
             active_instance: None,
             stored_profile: None,
             offline_license_confirmed: false,
             active_skin: None,
             update_repo: String::new(),
             auto_backup_worlds: true,
+            telemetry_enabled: true,
+            telemetry_notice_seen: false,
+            telemetry_url: String::new(),
             servers: Vec::new(),
         }
     }

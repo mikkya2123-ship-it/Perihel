@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { t } from './i18n.js';
 import { esc } from './ui.js';
 import { DEFAULT_AVATAR, instanceArt, normalizeAvatar } from './avatar-art.js';
 
@@ -11,7 +12,7 @@ function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Не удалось прочитать файл. Попробуйте выбрать его ещё раз.'));
+    reader.onerror = () => reject(new Error(t('Не удалось прочитать файл. Попробуйте выбрать его ещё раз.', 'Could not read the file. Try selecting it again.')));
     reader.readAsDataURL(file);
   });
 }
@@ -20,24 +21,24 @@ function decodeImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Файл не похож на изображение. Подойдут PNG, JPG или WebP.'));
+    img.onerror = () => reject(new Error(t('Файл не похож на изображение. Подойдут PNG, JPG или WebP.', 'This file does not look like an image. Use PNG, JPG, or WebP.')));
     img.src = src;
   });
 }
 
 async function fileToAvatar(file) {
-  if (!file) throw new Error('Файл не выбран.');
-  if (!ACCEPTED_TYPES.includes(file.type)) throw new Error('Подойдёт только PNG, JPG или WebP.');
-  if (file.size > MAX_FILE_BYTES) throw new Error('Фото слишком большое: максимум 15 МБ.');
+  if (!file) throw new Error(t('Файл не выбран.', 'No file selected.'));
+  if (!ACCEPTED_TYPES.includes(file.type)) throw new Error(t('Подойдёт только PNG, JPG или WebP.', 'Only PNG, JPG, or WebP images are supported.'));
+  if (file.size > MAX_FILE_BYTES) throw new Error(t('Фото слишком большое: максимум 15 МБ.', 'Photo is too large: maximum 15 MB.'));
   const img = await decodeImage(await readFileAsDataUrl(file));
   const width = img.naturalWidth || img.width;
   const height = img.naturalHeight || img.height;
-  if (!width || !height) throw new Error('Не удалось определить размер изображения.');
+  if (!width || !height) throw new Error(t('Не удалось определить размер изображения.', 'Could not determine image dimensions.'));
   const canvas = document.createElement('canvas');
   canvas.width = OUTPUT_SIZE;
   canvas.height = OUTPUT_SIZE;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Не удалось подготовить изображение.');
+  if (!ctx) throw new Error(t('Не удалось подготовить изображение.', 'Could not prepare the image.'));
   const side = Math.min(width, height);
   const sx = (width - side) / 2;
   const sy = (height - side) / 2;
@@ -50,24 +51,24 @@ async function fileToAvatar(file) {
     const encoded = canvas.toDataURL('image/jpeg', quality);
     if (encoded.length <= MAX_ENCODED_CHARS) return encoded;
   }
-  throw new Error('Изображение слишком сложное для сохранения в профиле. Выберите другое фото.');
+  throw new Error(t('Изображение слишком сложное для сохранения в профиле. Выберите другое фото.', 'Image is too complex to save in the profile. Choose another photo.'));
 }
 
 export function avatarFieldHtml({
   value = DEFAULT_AVATAR,
-  label = 'Аватарка инстанса',
-  hint = 'По умолчанию стоит знак Сатурна. Фото из ваших файлов обрежется до квадрата 256×256.',
+  label = t('Аватарка инстанса', 'Instance avatar'),
+  hint = t('По умолчанию стоит знак Сатурна. Фото из ваших файлов обрежется до квадрата 256×256.', 'Defaults to the Saturn emblem. Photos from your files are cropped to a 256×256 square.'),
 } = {}) {
   const current = normalizeAvatar(value);
   return `<div class="field">
-      <span class="field-label">${esc(label)} <span class="optional">PNG, JPG или WebP</span></span>
+      <span class="field-label">${esc(label)} <span class="optional">${t('PNG, JPG или WebP', 'PNG, JPG, or WebP')}</span></span>
       <div class="avatar-field" data-avatar-field>
         <span class="avatar-preview" data-avatar-preview>${instanceArt(current, 64)}</span>
         <div class="avatar-copy">
           <div class="avatar-actions">
             <input class="avatar-file" type="file" accept="image/png,image/jpeg,image/webp" data-avatar-input hidden>
-            <button type="button" class="btn btn-ghost btn-sm" data-avatar-pick>${icon('image', 15)} Выбрать фото</button>
-            <button type="button" class="btn btn-quiet btn-sm" data-avatar-reset ${current === DEFAULT_AVATAR ? 'disabled' : ''}>По умолчанию</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-avatar-pick>${icon('image', 15)} ${t('Выбрать фото', 'Choose photo')}</button>
+            <button type="button" class="btn btn-quiet btn-sm" data-avatar-reset ${current === DEFAULT_AVATAR ? 'disabled' : ''}>${t('По умолчанию', 'Default')}</button>
           </div>
           <p class="field-hint">${esc(hint)}</p>
           <p class="field-error" data-avatar-error hidden></p>
@@ -102,7 +103,7 @@ export function bindAvatarPicker(root, { initial = DEFAULT_AVATAR, onChange } = 
     busy = next;
     if (pick) {
       pick.disabled = next;
-      pick.innerHTML = next ? `${icon('refresh', 15, 'spin')} Обрабатываем…` : `${icon('image', 15)} Выбрать фото`;
+      pick.innerHTML = next ? `${icon('refresh', 15, 'spin')} ${t('Обрабатываем…', 'Processing…')}` : `${icon('image', 15)} ${t('Выбрать фото', 'Choose photo')}`;
     }
     if (reset) reset.disabled = next || value === DEFAULT_AVATAR;
     if (input) input.disabled = next;
@@ -122,7 +123,7 @@ export function bindAvatarPicker(root, { initial = DEFAULT_AVATAR, onChange } = 
       value = await fileToAvatar(file);
       sync();
     } catch (error) {
-      setError(error?.message || 'Не удалось обработать изображение. Попробуйте другое фото.');
+      setError(error?.message || t('Не удалось обработать изображение. Попробуйте другое фото.', 'Could not process the image. Try another photo.'));
     } finally {
       setBusy(false);
     }

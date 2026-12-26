@@ -1,3 +1,5 @@
+import { t, tp, isEn } from '../i18n.js';
+import { translateBackendText } from '../i18n-backend.js';
 import { icon } from '../icons.js';
 import { esc, normalizeError, extractServerAddressFromText } from '../ui.js';
 import { openModal } from '../modals.js';
@@ -28,24 +30,24 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     labelledBy: 'crash-title',
     html: `<header class="modal-head">
         <div>
-          <h2 id="crash-title" class="modal-title">Авторазбор «${esc(inst.name)}»</h2>
-          <p class="modal-sub" data-crash-sub>${exitCode !== null && exitCode !== undefined ? `Игра завершилась с кодом ${esc(exitCode)}. ` : ''}Проверяем логи, ошибки сервера и папку mods/…</p>
+          <h2 id="crash-title" class="modal-title">${t(`Авторазбор «${esc(inst.name)}»`, `Diagnostics — “${esc(inst.name)}”`)}</h2>
+          <p class="modal-sub" data-crash-sub>${exitCode !== null && exitCode !== undefined ? t(`Игра завершилась с кодом ${esc(exitCode)}. `, `The game exited with code ${esc(exitCode)}. `) : ''}${t('Проверяем логи, ошибки сервера и папку mods/…', 'Checking logs, server errors, and mods/…')}</p>
         </div>
-        <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+        <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
       <div class="modal-body" data-crash-body>
-        <div class="empty-block">${icon('refresh', 18, 'spin')}<span>Анализируем логи, подключения и моды…</span></div>
+        <div class="empty-block">${icon('refresh', 18, 'spin')}<span>${t('Анализируем логи, подключения и моды…', 'Analyzing logs, connections, and mods…')}</span></div>
       </div>
       <footer class="modal-foot">
-        <button type="button" class="btn btn-quiet btn-sm" data-crash-folder>${icon('folder', 14)} Папка сборки</button>
-        <button type="button" class="btn btn-primary btn-sm" data-close>Закрыть</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-crash-folder>${icon('folder', 14)} ${t('Папка сборки', 'Instance folder')}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-close>${t('Закрыть', 'Close')}</button>
       </footer>`,
   });
 
   const el = modal.el;
   const body = el.querySelector('[data-crash-body]');
   const subEl = el.querySelector('[data-crash-sub]');
-  const exitPrefix = exitCode !== null && exitCode !== undefined ? `Игра завершилась с кодом ${exitCode}. ` : '';
+  const exitPrefix = exitCode !== null && exitCode !== undefined ? t(`Игра завершилась с кодом ${exitCode}. `, `The game exited with code ${exitCode}. `) : '';
   let autoCandidates = [];
 
   const updateModsCache = (list) => {
@@ -61,7 +63,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
       <div class="crash-issue-body">
         <h3>${esc(heading)}</h3>
         <p class="crash-summary">${htmlSummary}</p>
-        ${showRelaunch ? `<div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-relaunch-after-fix>${icon('play', 13)} Запустить игру</button></div>` : ''}
+        ${showRelaunch ? `<div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-relaunch-after-fix>${icon('play', 13)} ${t('Запустить игру', 'Launch game')}</button></div>` : ''}
       </div>`;
   };
 
@@ -73,11 +75,11 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     const remaining = body.querySelectorAll(autoFixSelector).length;
     if (remaining === 0) {
       bar.className = 'crash-batch-bar is-done';
-      bar.innerHTML = `<div class="crash-batch-text">${icon('check', 16)}<div><strong>Все автоматические исправления применены</strong><span>Можно пробовать запустить сборку снова.</span></div></div>
-        <button type="button" class="btn btn-primary btn-sm" data-relaunch-after-fix>${icon('play', 13)} Запустить игру</button>`;
+      bar.innerHTML = `<div class="crash-batch-text">${icon('check', 16)}<div><strong>${t('Все автоматические исправления применены', 'All automatic fixes applied')}</strong><span>${t('Можно пробовать запустить сборку снова.', 'Try launching the instance again.')}</span></div></div>
+        <button type="button" class="btn btn-primary btn-sm" data-relaunch-after-fix>${icon('play', 13)} ${t('Запустить игру', 'Launch game')}</button>`;
     } else {
       const btn = bar.querySelector('[data-batch-fix]');
-      if (btn) btn.innerHTML = `${icon('zap', 13)} Исправить всё автоматически (${remaining})`;
+      if (btn) btn.innerHTML = `${icon('zap', 13)} ${t(`Исправить всё автоматически (${remaining})`, `Fix all automatically (${remaining})`)}`;
     }
   };
 
@@ -90,7 +92,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     if (kind === 'install_mod') {
       const targetVersion = fixBtn.dataset.fixVersion || '';
       fixBtn.disabled = true;
-      fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} ${targetVersion ? `Ставим «${esc(payload)}» ${esc(targetVersion)}…` : `Устанавливаем «${esc(payload)}»…`}`;
+      fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} ${targetVersion ? t(`Ставим «${esc(payload)}» ${esc(targetVersion)}…`, `Installing “${esc(payload)}” ${esc(targetVersion)}…`) : t(`Устанавливаем «${esc(payload)}»…`, `Installing “${esc(payload)}”…`)}`;
       try {
         const res = await ctx.api.invoke('auto_install_missing_mod', {
           instanceId: inst.id,
@@ -100,14 +102,22 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
         });
         updateModsCache(res?.mods);
         const installedNames = Array.isArray(res?.installed) && res.installed.length ? res.installed.join(', ') : payload;
-        markCardFixed(card, 'Исправлено автоматически', `Установлено: <strong>${esc(installedNames)}</strong>.${targetVersion ? ' Старая версия перенесена в отключённые.' : ' Зависимости тоже проверены.'}`, { showRelaunch: !hasBatchBar });
-        if (!silent) ctx.toast(`Установлено: ${installedNames}.`, 'success', 5200);
+        markCardFixed(
+          card,
+          t('Исправлено автоматически', 'Fixed automatically'),
+          t(
+            `Установлено: <strong>${esc(installedNames)}</strong>.${targetVersion ? ' Старая версия перенесена в отключённые.' : ' Зависимости тоже проверены.'}`,
+            `Installed: <strong>${esc(installedNames)}</strong>.${targetVersion ? ' The old version was moved to disabled mods.' : ' Dependencies were checked too.'}`
+          ),
+          { showRelaunch: !hasBatchBar }
+        );
+        if (!silent) ctx.toast(t(`Установлено: ${installedNames}.`, `Installed: ${installedNames}.`), 'success', 5200);
         return { ok: true };
       } catch (error) {
-        const msg = normalizeError(error);
+        const msg = translateBackendText(normalizeError(error));
         if (fixBtn.isConnected) {
           fixBtn.disabled = false;
-          fixBtn.innerHTML = `${icon('search', 13)} Найти «${esc(payload)}» вручную`;
+          fixBtn.innerHTML = `${icon('search', 13)} ${t(`Найти «${esc(payload)}» вручную`, `Search “${esc(payload)}” manually`)}`;
           fixBtn.dataset.fixKind = 'search_mod';
         }
         if (card) {
@@ -117,16 +127,16 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
             detailEl.className = 'crash-detail';
             card.querySelector('.crash-summary')?.after(detailEl);
           }
-          detailEl.textContent = `Не удалось поставить автоматически: ${msg}`;
+          detailEl.textContent = t(`Не удалось поставить автоматически: ${msg}`, `Auto-install failed: ${msg}`);
         }
-        if (!silent) ctx.toast(`Не удалось поставить автоматически: ${msg}`, 'error', 6500);
+        if (!silent) ctx.toast(t(`Не удалось поставить автоматически: ${msg}`, `Auto-install failed: ${msg}`), 'error', 6500);
         return { ok: false, error: msg };
       }
     }
 
     if (kind === 'disable_mod') {
       fixBtn.disabled = true;
-      fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} Отключаем «${esc(payload)}»…`;
+      fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} ${t(`Отключаем «${esc(payload)}»…`, `Disabling “${esc(payload)}”…`)}`;
       try {
         const res = await ctx.api.invoke('disable_mod', {
           instanceId: inst.id,
@@ -136,24 +146,27 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
         const movedTo = res?.movedTo || payload;
         markCardFixed(
           card,
-          'Файл безопасно отключён',
-          `Мод перенесён в <code>.helios/disabled_mods/${esc(movedTo)}</code> — его можно вернуть в любой момент.`,
+          t('Файл безопасно отключён', 'File safely disabled'),
+          t(
+            `Мод перенесён в <code>.helios/disabled_mods/${esc(movedTo)}</code> — его можно вернуть в любой момент.`,
+            `Moved to <code>.helios/disabled_mods/${esc(movedTo)}</code> — you can restore it at any time.`
+          ),
           { showRelaunch: !hasBatchBar }
         );
-        if (!silent) ctx.toast(`Отключён файл «${payload}».`, 'success', 5200);
+        if (!silent) ctx.toast(t(`Отключён файл «${payload}».`, `Disabled “${payload}”.`), 'success', 5200);
         return { ok: true };
       } catch (error) {
-        const msg = normalizeError(error);
+        const msg = translateBackendText(normalizeError(error));
         if (fixBtn.isConnected) {
           fixBtn.disabled = false;
-          fixBtn.innerHTML = `${icon('folder', 13)} Открыть установленные моды`;
+          fixBtn.innerHTML = `${icon('folder', 13)} ${t('Открыть установленные моды', 'Open installed mods')}`;
           fixBtn.dataset.fixKind = 'open_mods';
         }
         if (card) {
           const detailEl = card.querySelector('.crash-detail');
-          if (detailEl) detailEl.textContent = `Не удалось отключить автоматически: ${msg}`;
+          if (detailEl) detailEl.textContent = t(`Не удалось отключить автоматически: ${msg}`, `Could not disable automatically: ${msg}`);
         }
-        if (!silent) ctx.toast(`Не удалось отключить файл: ${msg}`, 'error', 6500);
+        if (!silent) ctx.toast(t(`Не удалось отключить файл: ${msg}`, `Could not disable file: ${msg}`), 'error', 6500);
         return { ok: false, error: msg };
       }
     }
@@ -161,7 +174,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     if (kind === 'cleanup_auto') {
       if (!autoCandidates.length) return { ok: true };
       fixBtn.disabled = true;
-      fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} Убираем лишние моды…`;
+      fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} ${t('Убираем лишние моды…', 'Removing unnecessary mods…')}`;
       try {
         const items = autoCandidates.map((c) => ({
           filename: c.filename,
@@ -172,25 +185,28 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
         const res = await ctx.api.invoke('cleanup_apply_mods', { instanceId: inst.id, items });
         updateModsCache(res?.mods);
         const parts = [];
-        if (res?.disabledCount) parts.push(`отключено: ${res.disabledCount}`);
-        if (res?.deletedParts) parts.push(`удалено .part: ${res.deletedParts}`);
+        if (res?.disabledCount) parts.push(t(`отключено: ${res.disabledCount}`, `disabled: ${res.disabledCount}`));
+        if (res?.deletedParts) parts.push(t(`удалено .part: ${res.deletedParts}`, `deleted .part: ${res.deletedParts}`));
         autoCandidates = [];
         markCardFixed(
           card,
-          'Папка модов очищена',
-          `Готово (${esc(parts.join(', ') || 'очищено')}). Отключённые файлы лежат в <code>.helios/disabled_mods/</code> — вернуть можно через «Убрать ненужные».`,
+          t('Папка модов очищена', 'Mods folder cleaned'),
+          t(
+            `Готово (${esc(parts.join(', ') || 'очищено')}). Отключённые файлы лежат в <code>.helios/disabled_mods/</code> — вернуть можно через «Убрать ненужные».`,
+            `Done (${esc(parts.join(', ') || 'cleaned')}). Disabled files are in <code>.helios/disabled_mods/</code> — you can restore them via “Clean up”.`
+          ),
           { showRelaunch: !hasBatchBar }
         );
-        if (!silent) ctx.toast(`Очистка выполнена (${parts.join(', ') || 'готово'}).`, 'success', 5200);
+        if (!silent) ctx.toast(t(`Очистка выполнена (${parts.join(', ') || 'готово'}).`, `Cleanup complete (${parts.join(', ') || 'done'}).`), 'success', 5200);
         return { ok: true };
       } catch (error) {
-        const msg = normalizeError(error);
+        const msg = translateBackendText(normalizeError(error));
         if (fixBtn.isConnected) {
           fixBtn.disabled = false;
-          fixBtn.innerHTML = `${icon('sparkles', 13)} Открыть очистку вручную`;
+          fixBtn.innerHTML = `${icon('sparkles', 13)} ${t('Открыть очистку вручную', 'Open cleanup manually')}`;
           fixBtn.dataset.fixKind = 'open_cleanup';
         }
-        if (!silent) ctx.toast(`Не удалось очистить моды: ${msg}`, 'error', 6500);
+        if (!silent) ctx.toast(t(`Не удалось очистить моды: ${msg}`, `Could not clean mods: ${msg}`), 'error', 6500);
         return { ok: false, error: msg };
       }
     }
@@ -205,13 +221,13 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     const input = pasteForm.querySelector('[data-aternos-paste-input]');
     const addr = extractServerAddressFromText(input?.value || '');
     if (!addr) {
-      ctx.toast('Не удалось найти адрес. Вставьте строку вида spookfish.aternos.host:27552 или текст с экрана игры.', 'error', 5200);
+      ctx.toast(t('Не удалось найти адрес. Вставьте строку вида spookfish.aternos.host:27552 или текст с экрана игры.', 'No address found. Paste something like spookfish.aternos.host:27552 or the error text from the game screen.'), 'error', 5200);
       input?.focus();
       return;
     }
     ctx.closeModal();
     await ctx.activateInstance(inst.id, false);
-    ctx.toast(`Подключаемся к ${addr}…`, 'info', 3000);
+    ctx.toast(t(`Подключаемся к ${addr}…`, `Connecting to ${addr}…`), 'info', 3000);
     void ctx.launchInstance(inst.id, { quickPlayServer: addr });
   });
 
@@ -221,7 +237,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
       try {
         await ctx.api.invoke('open_instance_folder', { instanceId: inst.id });
       } catch (e) {
-        ctx.toast(normalizeError(e), 'error');
+        ctx.toast(translateBackendText(normalizeError(e)), 'error');
       }
       return;
     }
@@ -265,11 +281,11 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
           extra: null,
         });
         ctx.applyBootstrap(data);
-        saveLinkedBtn.innerHTML = `${icon('check', 13)} Адрес сохранён`;
-        ctx.toast(`Адрес «${srv.name}» обновлён: ${addr}`, 'success', 4200);
+        saveLinkedBtn.innerHTML = `${icon('check', 13)} ${t('Адрес сохранён', 'Address saved')}`;
+        ctx.toast(t(`Адрес «${srv.name}» обновлён: ${addr}`, `Address for “${srv.name}” updated: ${addr}`), 'success', 4200);
       } catch (error) {
         saveLinkedBtn.disabled = false;
-        ctx.toast(normalizeError(error), 'error', 5500);
+        ctx.toast(translateBackendText(normalizeError(error)), 'error', 5500);
       }
       return;
     }
@@ -303,7 +319,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
         for (let i = 0; i < targets.length; i++) {
           const btn = targets[i];
           if (!btn.isConnected) continue;
-          batchBtn.innerHTML = `${icon('refresh', 13, 'spin')} Исправляем ${i + 1} из ${targets.length}…`;
+          batchBtn.innerHTML = `${icon('refresh', 13, 'spin')} ${t(`Исправляем ${i + 1} из ${targets.length}…`, `Fixing ${i + 1} of ${targets.length}…`)}`;
           const outcome = await runSingleFix(btn, { silent: true });
           if (outcome.ok) fixed++;
           else failed++;
@@ -315,14 +331,14 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
       if (bar) {
         if (failed === 0) {
           bar.className = 'crash-batch-bar is-done';
-          bar.innerHTML = `<div class="crash-batch-text">${icon('check', 16)}<div><strong>Готово: исправлено ${fixed} из ${targets.length}</strong><span>Можно запускать сборку снова.</span></div></div>
-            <button type="button" class="btn btn-primary btn-sm" data-relaunch-after-fix>${icon('play', 13)} Запустить игру</button>`;
-          ctx.toast(`Исправлено автоматически: ${fixed}.`, 'success', 5200);
+          bar.innerHTML = `<div class="crash-batch-text">${icon('check', 16)}<div><strong>${t(`Готово: исправлено ${fixed} из ${targets.length}`, `Done: fixed ${fixed} of ${targets.length}`)}</strong><span>${t('Можно запускать сборку снова.', 'You can launch the instance again.')}</span></div></div>
+            <button type="button" class="btn btn-primary btn-sm" data-relaunch-after-fix>${icon('play', 13)} ${t('Запустить игру', 'Launch game')}</button>`;
+          ctx.toast(t(`Исправлено автоматически: ${fixed}.`, `Fixed automatically: ${fixed}.`), 'success', 5200);
         } else {
           bar.className = 'crash-batch-bar is-partial';
-          bar.innerHTML = `<div class="crash-batch-text">${icon('alert', 16)}<div><strong>Исправлено ${fixed} из ${targets.length}</strong><span>Остальные проблемы отмечены ниже — их можно решить вручную.</span></div></div>
-            ${fixed > 0 ? `<button type="button" class="btn btn-quiet btn-sm" data-relaunch-after-fix>${icon('play', 13)} Всё равно запустить</button>` : ''}`;
-          ctx.toast(`Исправлено ${fixed} из ${targets.length}. Не удалось: ${failed}.`, 'info', 6200);
+          bar.innerHTML = `<div class="crash-batch-text">${icon('alert', 16)}<div><strong>${t(`Исправлено ${fixed} из ${targets.length}`, `Fixed ${fixed} of ${targets.length}`)}</strong><span>${t('Остальные проблемы отмечены ниже — их можно решить вручную.', 'Remaining issues are listed below and can be resolved manually.')}</span></div></div>
+            ${fixed > 0 ? `<button type="button" class="btn btn-quiet btn-sm" data-relaunch-after-fix>${icon('play', 13)} ${t('Всё равно запустить', 'Launch anyway')}</button>` : ''}`;
+          ctx.toast(t(`Исправлено ${fixed} из ${targets.length}. Не удалось: ${failed}.`, `Fixed ${fixed} of ${targets.length}. Failed: ${failed}.`), 'info', 6200);
         }
       }
       return;
@@ -338,7 +354,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
       const safeMax = Number(ctx.data.systemMemory?.safeMaxMb) || 32768;
       const nextMb = Math.min(safeMax, Math.max(inst.memoryMb + 512, inst.memoryMb + addMb));
       if (nextMb <= inst.memoryMb) {
-        ctx.toast('Память уже на безопасном максимуме для вашего ПК.', 'info');
+        ctx.toast(t('Память уже на безопасном максимуме для вашего ПК.', 'Memory is already at the safe maximum for your PC.'), 'info');
         return;
       }
       fixBtn.disabled = true;
@@ -359,10 +375,10 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
         ctx.applyBootstrap(data);
         ctx.closeModal();
         ctx.rerender({ keepScroll: true });
-        ctx.toast(`Память «${inst.name}» увеличена до ${nextMb} МБ.`, 'success', 5000);
+        ctx.toast(t(`Память «${inst.name}» увеличена до ${nextMb} МБ.`, `Memory for “${inst.name}” increased to ${nextMb} MB.`), 'success', 5000);
       } catch (error) {
         fixBtn.disabled = false;
-        ctx.toast(normalizeError(error), 'error');
+        ctx.toast(translateBackendText(normalizeError(error)), 'error');
       }
       return;
     }
@@ -417,7 +433,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
       try {
         await ctx.api.invoke('open_instance_folder', { instanceId: inst.id });
       } catch (e) {
-        ctx.toast(normalizeError(e), 'error');
+        ctx.toast(translateBackendText(normalizeError(e)), 'error');
       }
     }
   });
@@ -461,11 +477,11 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
 
     if (!crash?.found && !kick && !autoCandidates.length) {
       if (crashRes.status === 'rejected') {
-        body.innerHTML = `<div class="notice notice-error">${icon('alert', 17)}<div>${esc(normalizeError(crashRes.reason))}</div></div>`;
+        body.innerHTML = `<div class="notice notice-error">${icon('alert', 17)}<div>${esc(translateBackendText(normalizeError(crashRes.reason)))}</div></div>`;
         return;
       }
-      if (subEl) subEl.textContent = `${exitPrefix}Проблем не обнаружено.`;
-      body.innerHTML = `<div class="empty-block">${icon('check', 18)}<span>Логов ошибок нет, а папка <code>mods/</code> выглядит чистой.</span></div>`;
+      if (subEl) subEl.textContent = `${exitPrefix}${t('Проблем не обнаружено.', 'No issues found.')}`;
+      body.innerHTML = `<div class="empty-block">${icon('check', 18)}<span>${t('Логов ошибок нет, а папка <code>mods/</code> выглядит чистой.', 'No error logs found, and <code>mods/</code> looks clean.')}</span></div>`;
       return;
     }
 
@@ -479,8 +495,8 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     const totalCards = crashIssues.length + kickCardCount + (autoCandidates.length ? 1 : 0);
     if (subEl) {
       subEl.textContent = crashIssues.length === 1 && crashIssues[0].id === 'unknown' && !kick && !autoCandidates.length
-        ? `${exitPrefix}Точную причину автоматически определить не удалось.`
-        : `${exitPrefix}Найдено проблем: ${totalCards}.`;
+        ? `${exitPrefix}${t('Точную причину автоматически определить не удалось.', 'Could not determine the exact cause automatically.')}`
+        : `${exitPrefix}${t(`Найдено проблем: ${totalCards}.`, `Issues found: ${totalCards}.`)}`;
     }
 
     const installCount = crashIssues.filter((i) => i.fixKind === 'install_mod').length + extraKickSlugs.length + exactVersionFixes.length;
@@ -489,17 +505,17 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     const autoCount = installCount + disableCount + cleanupStep;
 
     const batchParts = [];
-    if (installCount) batchParts.push(`доставит моды (${installCount})`);
-    if (disableCount) batchParts.push(`отключит проблемные (${disableCount})`);
-    if (autoCandidates.length) batchParts.push(`уберёт лишние (${autoCandidates.length})`);
+    if (installCount) batchParts.push(t(`доставит моды (${installCount})`, `install mods (${installCount})`));
+    if (disableCount) batchParts.push(t(`отключит проблемные (${disableCount})`, `disable broken ones (${disableCount})`));
+    if (autoCandidates.length) batchParts.push(t(`уберёт лишние (${autoCandidates.length})`, `remove unnecessary ones (${autoCandidates.length})`));
     const batchDesc = batchParts.length
-      ? `Helios ${batchParts.join(', ')} — всё обратимо.`
-      : 'Применит все найденные исправления одним нажатием.';
+      ? t(`Helios ${batchParts.join(', ')} — всё обратимо.`, `Helios will ${batchParts.join(', ')} — everything is reversible.`)
+      : t('Применит все найденные исправления одним нажатием.', 'Applies all detected fixes in one click.');
 
     const batchBarHtml = autoCount >= 2
       ? `<div class="crash-batch-bar" data-crash-batch>
-          <div class="crash-batch-text">${icon('zap', 16)}<div><strong>Найдено автоисправлений: ${autoCount}</strong><span>${esc(batchDesc)}</span></div></div>
-          <button type="button" class="btn btn-primary btn-sm" data-batch-fix>${icon('zap', 13)} Исправить всё автоматически (${autoCount})</button>
+          <div class="crash-batch-text">${icon('zap', 16)}<div><strong>${t(`Найдено автоисправлений: ${autoCount}`, `Auto-fixes available: ${autoCount}`)}</strong><span>${esc(batchDesc)}</span></div></div>
+          <button type="button" class="btn btn-primary btn-sm" data-batch-fix>${icon('zap', 13)} ${t(`Исправить всё автоматически (${autoCount})`, `Fix all automatically (${autoCount})`)}</button>
         </div>`
       : '';
 
@@ -510,10 +526,10 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
         return `<article class="crash-issue ${sev}">
           <div class="crash-issue-icon">${icon(ic, 18)}</div>
           <div class="crash-issue-body">
-            <h3>${esc(issue.title)}</h3>
-            <p class="crash-summary">${esc(issue.summary)}</p>
-            ${issue.detail ? `<p class="crash-detail">${esc(issue.detail)}</p>` : ''}
-            ${issue.fixKind ? `<div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-fix-kind="${esc(issue.fixKind)}" data-fix-payload="${esc(issue.fixPayload || '')}">${icon('zap', 13)} ${esc(issue.fixLabel || 'Исправить')}</button></div>` : ''}
+            <h3>${esc(translateBackendText(issue.title))}</h3>
+            <p class="crash-summary">${esc(translateBackendText(issue.summary))}</p>
+            ${issue.detail ? `<p class="crash-detail">${esc(translateBackendText(issue.detail))}</p>` : ''}
+            ${issue.fixKind ? `<div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-fix-kind="${esc(issue.fixKind)}" data-fix-payload="${esc(issue.fixPayload || '')}">${icon('zap', 13)} ${esc(issue.fixLabel ? translateBackendText(issue.fixLabel) : t('Исправить', 'Fix'))}</button></div>` : ''}
           </div>
         </article>`;
       })
@@ -526,12 +542,12 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
           .map((vf) => `<article class="crash-issue is-critical">
             <div class="crash-issue-icon">${icon('alert', 18)}</div>
             <div class="crash-issue-body">
-              <h3>Нужна версия ${esc(vf.targetVersion)} мода «${esc(vf.slug)}»</h3>
-              <p class="crash-summary">На сервере установлена версия <strong>${esc(vf.targetVersion)}</strong> (найдено в <code>debug.log</code>), а в сборке стоит другая.</p>
-              <p class="crash-detail">Helios скачает точную версию с Modrinth для ${esc(inst.loader)} ${esc(inst.versionId)} и перенесёт старый файл в отключённые.</p>
+              <h3>${t(`Нужна версия ${esc(vf.targetVersion)} мода «${esc(vf.slug)}»`, `Version ${esc(vf.targetVersion)} of “${esc(vf.slug)}” required`)}</h3>
+              <p class="crash-summary">${t(`На сервере установлена версия <strong>${esc(vf.targetVersion)}</strong> (найдено в <code>debug.log</code>), а в сборке стоит другая.`, `The server runs version <strong>${esc(vf.targetVersion)}</strong> (found in <code>debug.log</code>), while your instance has a different one.`)}</p>
+              <p class="crash-detail">${t(`Helios скачает точную версию с Modrinth для ${esc(inst.loader)} ${esc(inst.versionId)} и перенесёт старый файл в отключённые.`, `Helios will download the exact version from Modrinth for ${esc(inst.loader)} ${esc(inst.versionId)} and move the old file to disabled mods.`)}</p>
               <div class="crash-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-fix-kind="install_mod" data-fix-payload="${esc(vf.slug)}" data-fix-version="${esc(vf.targetVersion)}">${icon('zap', 13)} Поставить ${esc(vf.targetVersion)}</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-fix-kind="search_mod" data-fix-payload="${esc(vf.slug)}">${icon('search', 13)} Выбрать версию</button>
+                <button type="button" class="btn btn-primary btn-sm" data-fix-kind="install_mod" data-fix-payload="${esc(vf.slug)}" data-fix-version="${esc(vf.targetVersion)}">${icon('zap', 13)} ${t(`Поставить ${esc(vf.targetVersion)}`, `Install ${esc(vf.targetVersion)}`)}</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-fix-kind="search_mod" data-fix-payload="${esc(vf.slug)}">${icon('search', 13)} ${t('Выбрать версию', 'Choose version')}</button>
               </div>
             </div>
           </article>`)
@@ -540,8 +556,8 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
           ? `<article class="crash-issue is-warning">
             <div class="crash-issue-icon">${icon('server', 18)}</div>
             <div class="crash-issue-body">
-              <h3>Не совпадают версии: ${esc(unknownVersionFixes.map((v) => v.slug).join(', '))}</h3>
-              <p class="crash-summary">${esc(kick.detail || 'В latest.log не было точного номера версии.')}</p>
+              <h3>${t(`Не совпадают версии: ${esc(unknownVersionFixes.map((v) => v.slug).join(', '))}`, `Version mismatch: ${esc(unknownVersionFixes.map((v) => v.slug).join(', '))}`)}</h3>
+              <p class="crash-summary">${esc(kick.detail ? translateBackendText(kick.detail) : t('В latest.log не было точного номера версии.', 'latest.log did not include an exact version number.'))}</p>
             </div>
           </article>`
           : '';
@@ -551,10 +567,10 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
           .map((slug) => `<article class="crash-issue is-critical">
             <div class="crash-issue-icon">${icon('alert', 18)}</div>
             <div class="crash-issue-body">
-              <h3>Сервер требует мод «${esc(slug)}»</h3>
-              <p class="crash-summary">В свежем логе подключения не хватает мода <strong>${esc(slug)}</strong>.</p>
-              <p class="crash-detail">Helios скачает подходящую версию для ${esc(inst.loader)} ${esc(inst.versionId)} вместе с зависимостями.</p>
-              <div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-fix-kind="install_mod" data-fix-payload="${esc(slug)}">${icon('zap', 13)} Поставить «${esc(slug)}»</button></div>
+              <h3>${t(`Сервер требует мод «${esc(slug)}»`, `Server requires mod “${esc(slug)}”`)}</h3>
+              <p class="crash-summary">${t(`В свежем логе подключения не хватает мода <strong>${esc(slug)}</strong>.`, `The latest connection log reports missing mod <strong>${esc(slug)}</strong>.`)}</p>
+              <p class="crash-detail">${t(`Helios скачает подходящую версию для ${esc(inst.loader)} ${esc(inst.versionId)} вместе с зависимостями.`, `Helios will download a matching version for ${esc(inst.loader)} ${esc(inst.versionId)} along with its dependencies.`)}</p>
+              <div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-fix-kind="install_mod" data-fix-payload="${esc(slug)}">${icon('zap', 13)} ${t(`Поставить «${esc(slug)}»`, `Install “${esc(slug)}”`)}</button></div>
             </div>
           </article>`)
           .join('');
@@ -563,26 +579,26 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
         let extraUi = '';
         if (kick.kind === 'dyn_ip' && kick.suggestedAddress) {
           extraUi = `<div class="crash-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-kick-connect="${esc(kick.suggestedAddress)}">${icon('play', 13)} Войти через ${esc(kick.suggestedAddress)}</button>
-            ${linkedSrv ? `<button type="button" class="btn btn-ghost btn-sm" data-kick-save-linked="${esc(kick.suggestedAddress)}">${icon('check', 13)} Запомнить адрес</button>` : ''}
+            <button type="button" class="btn btn-primary btn-sm" data-kick-connect="${esc(kick.suggestedAddress)}">${icon('play', 13)} ${t(`Войти через ${esc(kick.suggestedAddress)}`, `Join via ${esc(kick.suggestedAddress)}`)}</button>
+            ${linkedSrv ? `<button type="button" class="btn btn-ghost btn-sm" data-kick-save-linked="${esc(kick.suggestedAddress)}">${icon('check', 13)} ${t('Запомнить адрес', 'Save address')}</button>` : ''}
           </div>`;
         } else if (kick.kind === 'aternos_redirect_hint') {
           extraUi = `<form class="aternos-paste-row" data-aternos-paste-form>
-            <input class="input" data-aternos-paste-input maxlength="800" placeholder="spookfish.aternos.host:27552 или текст ошибки с экрана" autocomplete="off" spellcheck="false">
-            <button type="submit" class="btn btn-primary btn-sm">${icon('play', 13)} Подключить</button>
+            <input class="input" data-aternos-paste-input maxlength="800" placeholder="${t('spookfish.aternos.host:27552 или текст ошибки с экрана', 'spookfish.aternos.host:27552 or error text from the screen')}" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn btn-primary btn-sm">${icon('play', 13)} ${t('Подключить', 'Connect')}</button>
           </form>`;
         } else if (kick.kind === 'auth') {
-          extraUi = `<div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-open-ms-auth>${icon('shield', 13)} Войти через Microsoft</button></div>`;
+          extraUi = `<div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-open-ms-auth>${icon('shield', 13)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}</button></div>`;
         } else if (kick.kind === 'offline' && linkedSrv) {
-          extraUi = `<div class="crash-actions"><button type="button" class="btn btn-ghost btn-sm" data-open-srv-hub="${esc(linkedSrv.id)}">${icon('server', 13)} Открыть «${esc(linkedSrv.name)}»</button></div>`;
+          extraUi = `<div class="crash-actions"><button type="button" class="btn btn-ghost btn-sm" data-open-srv-hub="${esc(linkedSrv.id)}">${icon('server', 13)} ${t(`Открыть «${esc(linkedSrv.name)}»`, `Open “${esc(linkedSrv.name)}”`)}</button></div>`;
         }
         const sev = kick.kind === 'already_connected' ? 'is-info' : 'is-warning';
         kickCardsHtml = `<article class="crash-issue ${sev}">
           <div class="crash-issue-icon">${icon(kick.kind === 'already_connected' ? 'info' : 'server', 18)}</div>
           <div class="crash-issue-body">
-            <h3>${esc(kick.title)}</h3>
-            <p class="crash-summary">${esc(kick.summary)}</p>
-            ${kick.detail ? `<p class="crash-detail">${esc(kick.detail)}</p>` : ''}
+            <h3>${esc(translateBackendText(kick.title))}</h3>
+            <p class="crash-summary">${esc(translateBackendText(kick.summary))}</p>
+            ${kick.detail ? `<p class="crash-detail">${esc(translateBackendText(kick.detail))}</p>` : ''}
             ${extraUi}
           </div>
         </article>`;
@@ -592,37 +608,40 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     let cleanupCardHtml = '';
     if (autoCandidates.length) {
       const sampleNames = autoCandidates.slice(0, 4).map((c) => c.title || c.filename).join(', ');
-      const more = autoCandidates.length > 4 ? ` и ещё ${autoCandidates.length - 4}` : '';
+      const more = autoCandidates.length > 4 ? t(` и ещё ${autoCandidates.length - 4}`, ` and ${autoCandidates.length - 4} more`) : '';
       cleanupCardHtml = `<article class="crash-issue is-warning">
         <div class="crash-issue-icon">${icon('sparkles', 18)}</div>
         <div class="crash-issue-body">
-          <h3>Лишние или проблемные моды (${autoCandidates.length})</h3>
-          <p class="crash-summary">Найдены битые файлы, дубликаты, чужие загрузчики или неиспользуемые библиотеки: <strong>${esc(sampleNames)}${esc(more)}</strong>.</p>
-          <p class="crash-detail">Они безопасно перенесутся в <code>.helios/disabled_mods/</code> — вернуть можно в один клик.</p>
+          <h3>${t(`Лишние или проблемные моды (${autoCandidates.length})`, `Unnecessary or broken mods (${autoCandidates.length})`)}</h3>
+          <p class="crash-summary">${t(
+            `Найдены битые файлы, дубликаты, чужие загрузчики или неиспользуемые библиотеки: <strong>${esc(sampleNames)}${esc(more)}</strong>.`,
+            `Found corrupt files, duplicates, wrong-loader mods, or unused libraries: <strong>${esc(sampleNames)}${esc(more)}</strong>.`
+          )}</p>
+          <p class="crash-detail">${t('Они безопасно перенесутся в <code>.helios/disabled_mods/</code> — вернуть можно в один клик.', 'They will be moved safely to <code>.helios/disabled_mods/</code> — you can restore them in one click.')}</p>
           <div class="crash-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-fix-kind="cleanup_auto">${icon('sparkles', 13)} Убрать автоматически (${autoCandidates.length})</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-open-cleanup-modal>${icon('layers', 13)} Выбрать вручную</button>
+            <button type="button" class="btn btn-primary btn-sm" data-fix-kind="cleanup_auto">${icon('sparkles', 13)} ${t(`Убрать автоматически (${autoCandidates.length})`, `Clean up automatically (${autoCandidates.length})`)}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-open-cleanup-modal>${icon('layers', 13)} ${t('Выбрать вручную', 'Select manually')}</button>
           </div>
         </div>
       </article>`;
     }
 
     const srcParts = [];
-    if (crash?.found) srcParts.push(`${esc(crash.sourceName)} (${crash.sourceKind === 'crash-report' ? 'отчёт о вылете' : 'журнал запуска'})`);
-    else if (kick) srcParts.push('latest.log (вход на сервер)');
-    if (clean) srcParts.push('папка mods/');
+    if (crash?.found) srcParts.push(`${esc(crash.sourceName)} (${crash.sourceKind === 'crash-report' ? t('отчёт о вылете', 'crash report') : t('журнал запуска', 'launch log')})`);
+    else if (kick) srcParts.push(t('latest.log (вход на сервер)', 'latest.log (server join)'));
+    if (clean) srcParts.push(t('папка mods/', 'mods/ folder'));
 
     const excerpt = crash?.excerpt || kick?.excerpt || '';
     body.innerHTML = `
-      <div class="crash-source">${icon('log', 14)} Источник: <strong>${srcParts.join(' · ')}</strong></div>
+      <div class="crash-source">${icon('log', 14)} ${t('Источник:', 'Source:')} <strong>${srcParts.join(' · ')}</strong></div>
       ${batchBarHtml}
       <div class="crash-list">${crashCardsHtml}${kickCardsHtml}${cleanupCardHtml}</div>
       ${excerpt ? `<details class="crash-excerpt-wrap">
-        <summary>Показать фрагмент лога</summary>
+        <summary>${t('Показать фрагмент лога', 'Show log snippet')}</summary>
         <pre class="crash-excerpt">${esc(excerpt)}</pre>
       </details>` : ''}`;
   } catch (error) {
     if (!el.isConnected) return;
-    body.innerHTML = `<div class="notice notice-error">${icon('alert', 17)}<div>${esc(normalizeError(error))}</div></div>`;
+    body.innerHTML = `<div class="notice notice-error">${icon('alert', 17)}<div>${esc(translateBackendText(normalizeError(error)))}</div></div>`;
   }
 }

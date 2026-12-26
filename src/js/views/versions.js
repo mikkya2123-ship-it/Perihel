@@ -1,4 +1,5 @@
 import { icon } from '../icons.js';
+import { t, tp } from '../i18n.js';
 import {
   esc,
   javaMajorFor,
@@ -9,12 +10,14 @@ import {
   normalizeError,
 } from '../ui.js';
 
-const FILTERS = [
-  ['release', 'Релизы'],
-  ['snapshot', 'Снапшоты'],
-  ['old', 'Старые', ['old_beta', 'old_alpha']],
-  ['all', 'Все'],
-];
+function getFilters() {
+  return [
+    ['release', t('Релизы', 'Releases')],
+    ['snapshot', t('Снапшоты', 'Snapshots')],
+    ['old', t('Старые', 'Old'), ['old_beta', 'old_alpha']],
+    ['all', t('Все', 'All')],
+  ];
+}
 
 const ROW_HEIGHT = 58;
 
@@ -45,23 +48,23 @@ export function createVersionsView(ctx) {
     return `<div class="view view-narrow">
       <header class="view-head reveal" style="--i:0">
         <div>
-          <h1>Версии Minecraft</h1>
-          <p>Полный официальный каталог Mojang. Список обновляется из манифеста с частотой раз в полчаса; всё скачивается только по требованию при первом запуске.</p>
+          <h1>${t('Версии Minecraft', 'Minecraft versions')}</h1>
+          <p>${t('Полный официальный каталог Mojang. Список обновляется из манифеста с частотой раз в полчаса; всё скачивается только по требованию при первом запуске.', 'The complete official Mojang catalog. The list refreshes from the manifest every 30 minutes; files download only on demand on first launch.')}</p>
         </div>
         <div class="view-head-actions">
-          <button type="button" class="btn btn-ghost" data-refresh-catalog>${icon('refresh', 15)} Обновить каталог</button>
+          <button type="button" class="btn btn-ghost" data-refresh-catalog>${icon('refresh', 15)} ${t('Обновить каталог', 'Refresh catalog')}</button>
         </div>
       </header>
       <div class="versions-summary reveal" style="--i:1">
-        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.total) : '…'}</div><div class="sum-label">Всего версий</div></div>
-        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.release) : '…'}</div><div class="sum-label">Релизов</div></div>
-        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.snapshot) : '…'}</div><div class="sum-label">Снапшотов</div></div>
-        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.old_beta + counts.old_alpha) : '…'}</div><div class="sum-label">Бет и альф</div></div>
-        <div class="sum-cell"><div class="sum-num" style="font-size:19px">${catalog ? esc(catalog.latestRelease) : '…'}</div><div class="sum-label">Последний релиз</div></div>
+        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.total) : '…'}</div><div class="sum-label">${t('Всего версий', 'Total versions')}</div></div>
+        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.release) : '…'}</div><div class="sum-label">${t('Релизов', 'Releases')}</div></div>
+        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.snapshot) : '…'}</div><div class="sum-label">${t('Снапшотов', 'Snapshots')}</div></div>
+        <div class="sum-cell"><div class="sum-num">${counts ? fmtFullNum(counts.old_beta + counts.old_alpha) : '…'}</div><div class="sum-label">${t('Бет и альф', 'Betas & alphas')}</div></div>
+        <div class="sum-cell"><div class="sum-num" style="font-size:19px">${catalog ? esc(catalog.latestRelease) : '…'}</div><div class="sum-label">${t('Последний релиз', 'Latest release')}</div></div>
       </div>
       <div class="versions-toolbar reveal" style="--i:2">
-        <div class="seg" role="tablist" aria-label="Фильтр версий">
-          ${FILTERS.map(([id, label, kinds]) => {
+        <div class="seg" role="tablist" aria-label="${t('Фильтр версий', 'Version filter')}">
+          ${getFilters().map(([id, label, kinds]) => {
             const count = !counts
               ? ''
               : id === 'release'
@@ -75,18 +78,18 @@ export function createVersionsView(ctx) {
             return `<button type="button" class="seg-btn${filter === id ? ' active' : ''}" role="tab" aria-selected="${filter === id}" data-filter="${id}">${label}${count !== '' ? ` <span class="count">${fmtNum(count)}</span>` : ''}</button>`;
           }).join('')}
         </div>
-        <input class="input" id="versions-search" type="search" placeholder="Поиск версии: 1.21.1, 26.4, beta…" aria-label="Поиск версии" value="${esc(ctx.state.versions.query)}" autocomplete="off" spellcheck="false">
+        <input class="input" id="versions-search" type="search" placeholder="${t('Поиск версии: 1.21.1, 26.4, beta…', 'Search version: 1.21.1, 26.4, beta…')}" aria-label="${t('Поиск версии', 'Search version')}" value="${esc(ctx.state.versions.query)}" autocomplete="off" spellcheck="false">
       </div>
       ${
         catalog
           ? `<div class="virtual-head">
-              <span>Версия</span><span>Тип</span><span>Дата выхода</span><span>Java</span><span></span>
+              <span>${t('Версия', 'Version')}</span><span>${t('Тип', 'Type')}</span><span>${t('Дата выхода', 'Release date')}</span><span>Java</span><span></span>
             </div>
-            <div class="virtual-viewport reveal" id="versions-scroll" tabindex="0" role="list" aria-label="Список версий Minecraft" style="--i:3">
+            <div class="virtual-viewport reveal" id="versions-scroll" tabindex="0" role="list" aria-label="${t('Список версий Minecraft', 'Minecraft versions list')}" style="--i:3">
               <div class="virtual-spacer" id="versions-spacer"></div>
             </div>
             <p class="muted" style="margin:12px 2px 0;font-size:12px" id="versions-foot"></p>`
-          : `<div class="results-empty reveal" style="--i:3"><h3>Загружаем каталог версий…</h3><p>${icon('refresh', 14, 'spin')} Получаем официальный манифест Mojang.</p></div>`
+          : `<div class="results-empty reveal" style="--i:3"><h3>${t('Загружаем каталог версий…', 'Loading version catalog…')}</h3><p>${icon('refresh', 14, 'spin')} ${t('Получаем официальный манифест Mojang.', 'Fetching the official Mojang manifest.')}</p></div>`
       }
     </div>`;
   }
@@ -99,13 +102,13 @@ export function createVersionsView(ctx) {
     return `<div class="v-version-row" role="listitem" data-index="${index}" data-version-row-id="${esc(v.id)}">
       <div class="v-id">
         <span class="v-name" title="${esc(v.id)}">${esc(v.id)}</span>
-        ${isLatest ? '<span class="v-latest">Релиз</span>' : isLatestSnap ? '<span class="v-latest is-snapshot">Снапшот</span>' : ''}
+        ${isLatest ? `<span class="v-latest">${t('Релиз', 'Release')}</span>` : isLatestSnap ? `<span class="v-latest is-snapshot">${t('Снапшот', 'Snapshot')}</span>` : ''}
       </div>
       <span class="v-type">${esc(typ)}</span>
       <span class="v-date">${esc(fmtDate(v.releaseTime || v.release_time))}</span>
       <span class="v-java">${icon('cpu', 14)} Java ${major}</span>
       <span class="v-actions">
-        <button type="button" class="btn btn-ghost btn-sm" data-create-version="${esc(v.id)}" title="Создать инстанс на этой версии">${icon('plus', 13)} Инстанс</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-create-version="${esc(v.id)}" title="${t('Создать инстанс на этой версии', 'Create an instance with this version')}">${icon('plus', 13)} ${t('Инстанс', 'Instance')}</button>
       </span>
     </div>`;
   }
@@ -141,7 +144,7 @@ export function createVersionsView(ctx) {
     }
     const foot = rootEl.querySelector('#versions-foot');
     if (foot) {
-      foot.textContent = total ? `Показано ${fmtFullNum(total)} версий.` : 'По вашему фильтру версий нет.';
+      foot.textContent = total ? t(`Показано ${fmtFullNum(total)} версий.`, `Showing ${fmtFullNum(total)} ${tp(total, ['версия', 'версии', 'версий'], 'version', 'versions')}.`) : t('По вашему фильтру версий нет.', 'No versions match your filter.');
     }
     ctx.state.versions.items = shown;
   }
@@ -180,11 +183,11 @@ export function createVersionsView(ctx) {
       if (btn.matches('[data-refresh-catalog]')) {
         const original = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = `${icon('refresh', 15, 'spin')} Обновляем…`;
+        btn.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Обновляем…', 'Refreshing…')}`;
         try {
           await ctx.refreshCatalog();
           if (ctx.state.route === 'versions') ctx.rerender({ keepScroll: false });
-          ctx.toast('Каталог версий обновлён из манифеста Mojang.', 'success');
+          ctx.toast(t('Каталог версий обновлён из манифеста Mojang.', 'Version catalog refreshed from Mojang manifest.'), 'success');
         } catch (error) {
           ctx.toast(normalizeError(error), 'error');
         } finally {

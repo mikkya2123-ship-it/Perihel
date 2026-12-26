@@ -124,6 +124,18 @@ impl Progress {
         }
     }
 
+    pub fn add_total(&self, delta: u64) {
+        if delta == 0 {
+            return;
+        }
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.total = inner.total.saturating_add(delta);
+            let ev = Self::build(&inner, false, None);
+            drop(inner);
+            self.dispatch(ev);
+        }
+    }
+
     pub fn advance(&self, delta: u64) {
         if let Ok(mut inner) = self.inner.lock() {
             inner.current = inner.current.saturating_add(delta);

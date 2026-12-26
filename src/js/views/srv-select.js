@@ -1,4 +1,5 @@
 import { icon } from '../icons.js';
+import { t } from '../i18n.js';
 import { esc } from '../ui.js';
 
 export function srvSelectHtml({
@@ -6,7 +7,7 @@ export function srvSelectHtml({
   name = '',
   options = [],
   value = '',
-  placeholder = 'Выберите…',
+  placeholder = t('Выберите…', 'Select…'),
   ariaLabel = '',
   compact = false,
   disabled = false,

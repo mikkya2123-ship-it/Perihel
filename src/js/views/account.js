@@ -1,4 +1,5 @@
 import { icon } from '../icons.js';
+import { t } from '../i18n.js';
 import { esc, safeHttpsUrl, normalizeError, copyText } from '../ui.js';
 
 export function openAccountModal(ctx, { focusMs = false } = {}) {
@@ -16,10 +17,10 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
     labelledBy: 'modal-title',
     html: `<header class="modal-head">
         <div>
-          <h2 id="modal-title" class="modal-title">Профиль</h2>
-          <p class="modal-sub">Играть можно только с лицензионной копией Minecraft: Java Edition. Выберите способ входа. Токены хранятся в памяти до закрытия Helios.</p>
+          <h2 id="modal-title" class="modal-title">${t('Профиль', 'Profile')}</h2>
+          <p class="modal-sub">${t('Играть можно только с лицензионной копией Minecraft: Java Edition. Выберите способ входа. Токены хранятся в памяти до закрытия Helios.', 'You can only play with a licensed copy of Minecraft: Java Edition. Choose a sign-in method. Tokens stay in memory until Helios closes.')}</p>
         </div>
-        <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+        <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
       <div class="modal-body" id="account-body"></div>`,
     onClose: () => {
@@ -49,16 +50,16 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
       <div class="account-current">
         <span class="account-avatar" aria-hidden="true">${acc.loggedIn ? esc((acc.name || '?').slice(0, 1).toUpperCase()) : icon('user', 20)}</span>
         <div class="account-current-body">
-          <div class="ac-name">${acc.loggedIn ? esc(acc.name) : acc.rememberedName ? `${esc(acc.rememberedName)}: сессия завершена` : 'Профиль не выбран'}</div>
+          <div class="ac-name">${acc.loggedIn ? esc(acc.name) : acc.rememberedName ? t(`${esc(acc.rememberedName)}: сессия завершена`, `${esc(acc.rememberedName)}: session ended`) : t('Профиль не выбран', 'No profile selected')}</div>
           <div class="ac-meta">${
             acc.loggedIn
               ? acc.offline
-                ? 'Локальный профиль · одиночная игра, LAN и серверы с online-mode=false. Серверы с проверкой лицензии Microsoft не пустят.'
-                : `Microsoft-аккаунт · лицензия подтверждена · UUID ${esc((acc.uuid || '').slice(0, 8))}…`
-              : 'Войдите через Microsoft (лицензия) или создайте локальный профиль для офлайн-игры.'
+                ? t('Локальный профиль · одиночная игра, LAN и серверы с online-mode=false. Серверы с проверкой лицензии Microsoft не пустят.', 'Local profile · singleplayer, LAN, and online-mode=false servers. Servers requiring Microsoft authentication will reject it.')
+                : t(`Microsoft-аккаунт · лицензия подтверждена · UUID ${esc((acc.uuid || '').slice(0, 8))}…`, `Microsoft account · license verified · UUID ${esc((acc.uuid || '').slice(0, 8))}…`)
+              : t('Войдите через Microsoft (лицензия) или создайте локальный профиль для офлайн-игры.', 'Sign in with Microsoft (licensed) or create a local profile for offline play.')
           }</div>
         </div>
-        ${acc.loggedIn ? `<button type="button" class="btn btn-ghost btn-sm" data-logout>${icon('logout', 14)} Выйти</button>` : ''}
+        ${acc.loggedIn ? `<button type="button" class="btn btn-ghost btn-sm" data-logout>${icon('logout', 14)} ${t('Выйти', 'Sign out')}</button>` : ''}
       </div>`;
   }
 
@@ -72,9 +73,9 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
           ? `<div class="notice notice-offline">
               ${icon('info', 17)}
               <div class="notice-body">
-                <div><strong>Онлайн-серверы:</strong> серверы с <code>online-mode=false</code> (LAN, Aternos в офлайн-режиме и т. п.) работают и с локальным профилем. Для серверов с проверкой лицензии (<code>online-mode=true</code>) нужен вход через Microsoft ниже. Для игры с друзьями в своём мире подойдут моды <strong>e4mc</strong>, <strong>World Host</strong> или <strong>LAN Server Properties</strong>.</div>
+                <div>${t('<strong>Онлайн-серверы:</strong> серверы с <code>online-mode=false</code> (LAN, Aternos в офлайн-режиме и т. п.) работают и с локальным профилем. Для серверов с проверкой лицензии (<code>online-mode=true</code>) нужен вход через Microsoft ниже. Для игры с друзьями в своём мире подойдут моды <strong>e4mc</strong>, <strong>World Host</strong> или <strong>LAN Server Properties</strong>.', '<strong>Online servers:</strong> servers with <code>online-mode=false</code> (LAN, offline-mode Aternos, etc.) work with a local profile. Servers that verify licenses (<code>online-mode=true</code>) require signing in with Microsoft below. To play with friends in your own world, try <strong>e4mc</strong>, <strong>World Host</strong>, or <strong>LAN Server Properties</strong>.')}</div>
                 <div class="notice-actions">
-                  <button type="button" class="btn btn-ghost btn-sm" data-focus-ms>${icon('shield', 14)} Войти через Microsoft</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-focus-ms>${icon('shield', 14)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}</button>
                   <button type="button" class="btn btn-quiet btn-sm" data-coop-search="e4mc">${icon('search', 14)} e4mc</button>
                   <button type="button" class="btn btn-quiet btn-sm" data-coop-search="World Host">${icon('search', 14)} World Host</button>
                   <button type="button" class="btn btn-quiet btn-sm" data-coop-search="LAN Server Properties">${icon('search', 14)} LAN Server Properties</button>
@@ -87,10 +88,10 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
         acc.loggedIn && !acc.offline
           ? ''
           : `<div class="auth-block" id="ms-block">
-              <h3>${icon('shield', 18)} Microsoft-аккаунт <span class="muted" style="font-weight:400;font-size:11px;letter-spacing:0">лицензия</span></h3>
-              <p>Вход по одноразовому коду Microsoft. Пароль вводится только на сайте Microsoft, Helios его не видит. Нужен собственный Azure Client ID типа «Public client» с разрешениями <code>XboxLive.signin</code> и <code>offline_access</code> (для обычных пользователей достаточно Azure Free).</p>
+              <h3>${icon('shield', 18)} ${t('Microsoft-аккаунт', 'Microsoft account')} <span class="muted" style="font-weight:400;font-size:11px;letter-spacing:0">${t('лицензия', 'licensed')}</span></h3>
+              <p>${t('Вход по одноразовому коду Microsoft. Пароль вводится только на сайте Microsoft, Helios его не видит. Нужен собственный Azure Client ID типа «Public client» с разрешениями <code>XboxLive.signin</code> и <code>offline_access</code> (для обычных пользователей достаточно Azure Free).', "Sign in with a one-time Microsoft code. Your password is only entered on Microsoft's website — Helios never sees it. Requires your own Azure Client ID (\"Public client\") with <code>XboxLive.signin</code> and <code>offline_access</code> permissions (Azure Free is enough for regular users).")}</p>
               <div class="field">
-                <label class="field-label" for="ms-client-id">Azure Client ID <span class="optional">${hasClientId ? 'сохранён в настройках' : 'GUID приложения'}</span></label>
+                <label class="field-label" for="ms-client-id">Azure Client ID <span class="optional">${hasClientId ? t('сохранён в настройках', 'saved in settings') : t('GUID приложения', 'app GUID')}</span></label>
                 <input class="input" id="ms-client-id" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="${esc(ctx.data.settings.msClientId || '')}">
               </div>
               <div data-device-area id="device-area"></div>
@@ -99,17 +100,17 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
       ${
         acc.loggedIn && !acc.offline
           ? ''
-          : `<div class="auth-or">или</div>
+          : `<div class="auth-or">${t('или', 'or')}</div>
              <div class="auth-block" id="local-block">
-               <h3>${icon('user', 18)} Локальный профиль <span class="muted" style="font-weight:400;font-size:11px;letter-spacing:0">без интернета</span></h3>
-               <p>Подходит для одиночной игры, модов и шейдеров без подключения к серверам с проверкой аккаунта. Имя как в игре: 3–16 латинских символов.</p>
+               <h3>${icon('user', 18)} ${t('Локальный профиль', 'Local profile')} <span class="muted" style="font-weight:400;font-size:11px;letter-spacing:0">${t('без интернета', 'offline')}</span></h3>
+               <p>${t('Подходит для одиночной игры, модов и шейдеров без подключения к серверам с проверкой аккаунта. Имя как в игре: 3–16 латинских символов.', 'Best for singleplayer, mods, and shaders without connecting to authenticated servers. In-game name: 3–16 Latin characters.')}</p>
                <div class="field">
-                 <label class="field-label" for="offline-name">Игровое имя</label>
+                 <label class="field-label" for="offline-name">${t('Игровое имя', 'Player name')}</label>
                  <input class="input" id="offline-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Steve" value="${esc(acc.rememberedName || '')}">
                </div>
-               <label class="checkbox-row"><input type="checkbox" id="offline-license" ${ctx.data.settings.offlineLicenseConfirmed ? 'checked' : ''}> Подтверждаю, что у меня есть лицензионная копия Minecraft: Java Edition. Локальный профиль предназначен только для офлайн-режима.</label>
+               <label class="checkbox-row"><input type="checkbox" id="offline-license" ${ctx.data.settings.offlineLicenseConfirmed ? 'checked' : ''}> ${t('Подтверждаю, что у меня есть лицензионная копия Minecraft: Java Edition. Локальный профиль предназначен только для офлайн-режима.', 'I confirm that I own a licensed copy of Minecraft: Java Edition. The local profile is intended for offline mode only.')}</label>
                <p class="field-error" data-local-error hidden></p>
-               <div><button type="button" class="btn btn-primary" data-offline-submit>${icon('check', 15)} Войти локально</button></div>
+               <div><button type="button" class="btn btn-primary" data-offline-submit>${icon('check', 15)} ${t('Войти локально', 'Sign in locally')}</button></div>
              </div>`
       }`;
     bindBase();
@@ -121,7 +122,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
   }
 
   function renderMsStartButton(errorHtml = '') {
-    setDeviceArea(`${errorHtml}<div><button type="button" class="btn btn-primary" data-ms-start>${icon('shield', 15)} Войти через Microsoft</button></div>`);
+    setDeviceArea(`${errorHtml}<div><button type="button" class="btn btn-primary" data-ms-start>${icon('shield', 15)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}</button></div>`);
     el.querySelector('[data-ms-start]')?.addEventListener('click', () => void startDevice());
   }
 
@@ -129,16 +130,16 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
     if (!device) return;
     const left = Math.max(0, Math.round((deviceExpires - Date.now()) / 1000));
     setDeviceArea(`<div class="device-box">
-      <p style="margin:0">Откройте страницу Microsoft, введите код и подтвердите вход. Окно само увидит завершение.</p>
+      <p style="margin:0">${t('Откройте страницу Microsoft, введите код и подтвердите вход. Окно само увидит завершение.', 'Open the Microsoft page, enter the code, and confirm sign-in. This window will detect completion automatically.')}</p>
       <div class="device-code">${esc(device.userCode)}</div>
       <div class="device-meta">
-        <span>${icon('clock', 13)} код действует ещё <strong data-device-left>${left}</strong> с</span>
-        <span data-poll-status>${polling ? `${icon('refresh', 13, 'spin')} Ждём подтверждения…` : ''}</span>
+        <span>${icon('clock', 13)} ${t(`код действует ещё <strong data-device-left>${left}</strong> с`, `code expires in <strong data-device-left>${left}</strong> s`)}</span>
+        <span data-poll-status>${polling ? `${icon('refresh', 13, 'spin')} ${t('Ждём подтверждения…', 'Waiting for confirmation…')}` : ''}</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" data-open-device>${icon('external', 15)} Открыть Microsoft</button>
-        <button type="button" class="btn btn-ghost" data-copy-code>${icon('copy', 15)} Скопировать код</button>
-        <button type="button" class="btn btn-quiet" data-cancel-device>Отмена</button>
+        <button type="button" class="btn btn-primary" data-open-device>${icon('external', 15)} ${t('Открыть Microsoft', 'Open Microsoft')}</button>
+        <button type="button" class="btn btn-ghost" data-copy-code>${icon('copy', 15)} ${t('Скопировать код', 'Copy code')}</button>
+        <button type="button" class="btn btn-quiet" data-cancel-device>${t('Отмена', 'Cancel')}</button>
       </div>
       <p class="field-error" data-device-error hidden></p>
     </div>`);
@@ -150,9 +151,9 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
     el.querySelector('[data-copy-code]')?.addEventListener('click', async () => {
       try {
         await copyText(device.userCode);
-        ctx.toast('Код скопирован.', 'success', 2200);
+        ctx.toast(t('Код скопирован.', 'Code copied.'), 'success', 2200);
       } catch {
-        ctx.toast('Не удалось скопировать код.', 'error');
+        ctx.toast(t('Не удалось скопировать код.', 'Could not copy the code.'), 'error');
       }
     });
     el.querySelector('[data-cancel-device]')?.addEventListener('click', () => {
@@ -173,7 +174,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
       if (remaining <= 0) {
         stopPolling();
         device = null;
-        renderMsStartButton(`<p class="field-error" style="margin-bottom:10px">Код истёк. Запросите новый.</p>`);
+        renderMsStartButton(`<p class="field-error" style="margin-bottom:10px">${t('Код истёк. Запросите новый.', 'Code expired. Request a new one.')}</p>`);
       }
     }, 1000);
   }
@@ -181,14 +182,14 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
   async function startDevice() {
     const clientId = el.querySelector('#ms-client-id')?.value.trim() || '';
     if (!clientId) {
-      ctx.toast('Укажите Azure Client ID, чтобы начать вход через Microsoft.', 'error');
+      ctx.toast(t('Укажите Azure Client ID, чтобы начать вход через Microsoft.', 'Enter an Azure Client ID to start Microsoft sign-in.'), 'error');
       el.querySelector('#ms-client-id')?.focus();
       return;
     }
     const btn = el.querySelector('[data-ms-start]');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `${icon('refresh', 15, 'spin')} Запрашиваем код…`;
+      btn.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Запрашиваем код…', 'Requesting code…')}`;
     }
     stopPolling();
     try {
@@ -210,7 +211,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
       ctx.toast(normalizeError(error), 'error', 6500);
       if (btn) {
         btn.disabled = false;
-        btn.innerHTML = `${icon('shield', 15)} Войти через Microsoft`;
+        btn.innerHTML = `${icon('shield', 15)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}`;
       }
     }
   }
@@ -220,7 +221,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
     const currentDevice = device;
     polling = true;
     const status = el.querySelector('[data-poll-status]');
-    if (status) status.innerHTML = `${icon('refresh', 13, 'spin')} Ждём подтверждения…`;
+    if (status) status.innerHTML = `${icon('refresh', 13, 'spin')} ${t('Ждём подтверждения…', 'Waiting for confirmation…')}`;
     try {
       const view = await ctx.api.invoke('auth_poll_device');
       if (closed || device !== currentDevice) return;
@@ -231,19 +232,19 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
         if (closed) return;
         ctx.navigate('launch', { force: true });
         modal.close();
-        ctx.toast(`Вы вошли как ${view.account.name}.`, 'success');
+        ctx.toast(t(`Вы вошли как ${view.account.name}.`, `Signed in as ${view.account.name}.`), 'success');
         return;
       }
       if (view.status === 'expired') {
         stopPolling();
         device = null;
-        renderMsStartButton(`<p class="field-error" style="margin-bottom:10px">Код истёк. Запросите новый.</p>`);
+        renderMsStartButton(`<p class="field-error" style="margin-bottom:10px">${t('Код истёк. Запросите новый.', 'Code expired. Request a new one.')}</p>`);
         return;
       }
       if (view.status === 'error') {
         stopPolling();
         device = null;
-        renderMsStartButton(`<p class="field-error" style="margin-bottom:10px">${esc(view.message || 'Microsoft отклонил вход.')}</p>`);
+        renderMsStartButton(`<p class="field-error" style="margin-bottom:10px">${esc(view.message || t('Microsoft отклонил вход.', 'Microsoft rejected the sign-in.'))}</p>`);
         return;
       }
       if (view.status === 'slow_down' && view.interval) pollInterval = view.interval;
@@ -286,7 +287,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
         device = null;
         renderBase();
         ctx.rerender({ keepScroll: true });
-        ctx.toast('Вы вышли из профиля.', 'info');
+        ctx.toast(t('Вы вышли из профиля.', 'Signed out.'), 'info');
       } catch (error) {
         ctx.toast(normalizeError(error), 'error');
       }
@@ -297,7 +298,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
       if (acc.rememberedKind === 'offline') {
         // nothing special
       }
-      setDeviceArea(`<div><button type="button" class="btn btn-primary" data-ms-start>${icon('shield', 15)} Войти через Microsoft</button></div>`);
+      setDeviceArea(`<div><button type="button" class="btn btn-primary" data-ms-start>${icon('shield', 15)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}</button></div>`);
       el.querySelector('[data-ms-start]')?.addEventListener('click', () => void startDevice());
       void area;
     }
@@ -309,24 +310,24 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
         const err = el.querySelector('[data-local-error]');
         err.hidden = true;
         if (!lic) {
-          err.textContent = 'Отметьте подтверждение лицензии: без него локальный профиль недоступен.';
+          err.textContent = t('Отметьте подтверждение лицензии: без него локальный профиль недоступен.', 'Check the license confirmation box: a local profile requires it.');
           err.hidden = false;
           return;
         }
         localBtn.disabled = true;
-        localBtn.innerHTML = `${icon('refresh', 15, 'spin')} Входим…`;
+        localBtn.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Входим…', 'Signing in…')}`;
         try {
           const view = await ctx.api.invoke('auth_offline', { username: nameInput.value.trim(), licenseConfirmed: true });
           await ctx.refreshBootstrap(false);
           if (closed) return;
           ctx.navigate('launch', { force: true });
           modal.close();
-          ctx.toast(`Локальный профиль «${view.name}» активен.`, 'success');
+          ctx.toast(t(`Локальный профиль «${view.name}» активен.`, `Local profile "${view.name}" is active.`), 'success');
         } catch (error) {
           err.textContent = normalizeError(error);
           err.hidden = false;
           localBtn.disabled = false;
-          localBtn.innerHTML = `${icon('check', 15)} Войти локально`;
+          localBtn.innerHTML = `${icon('check', 15)} ${t('Войти локально', 'Sign in locally')}`;
         }
       });
     }

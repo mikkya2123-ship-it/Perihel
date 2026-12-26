@@ -120,7 +120,7 @@ pub async fn ensure_java(paths: &Paths, component: &str, major: u32, progress: &
     let first_error: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let root = runtime_dir.clone();
     stream::iter(tasks.into_iter())
-        .for_each_concurrent(24, |task| {
+        .for_each_concurrent(36, |task| {
             let progress = progress.clone();
             let first_error = first_error.clone();
             let root = root.clone();
@@ -160,6 +160,7 @@ pub async fn ensure_java(paths: &Paths, component: &str, major: u32, progress: &
         return Err(AppError::msg("Java runtime скачан, но bin/java.exe не найден"));
     }
     tokio::fs::write(runtime_dir.join(".ready"), format!("{component} {version_name}")).await?;
+    crate::core::http::save_verified_cache();
     Ok(JavaRuntime {
         home: runtime_dir,
         java_exe,

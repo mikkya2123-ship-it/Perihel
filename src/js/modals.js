@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { esc } from './ui.js';
+import { t } from './i18n.js';
 
 let activeModal = null;
 let activeDrawer = null;
@@ -164,7 +165,7 @@ export function modalHeader({ title, subtitle = '', id = 'modal-title' } = {}) {
       <h2 id="${esc(id)}" class="modal-title">${escapeHtml(title)}</h2>
       ${subtitle ? `<p class="modal-sub">${escapeHtml(subtitle)}</p>` : ''}
     </div>
-    <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+    <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
   </header>`;
 }
 
@@ -175,8 +176,8 @@ function escapeHtml(value) {
 export function confirmDialog({
   title,
   message,
-  confirmText = 'Подтвердить',
-  cancelText = 'Отмена',
+  confirmText = t('Подтвердить', 'Confirm'),
+  cancelText = t('Отмена', 'Cancel'),
   danger = false,
 }) {
   return new Promise((resolve) => {
@@ -204,7 +205,7 @@ export function confirmDialog({
           <div>
             <h2 id="modal-title" class="modal-title">${escapeHtml(title)}</h2>
           </div>
-          <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+          <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
         </header>
         <div class="modal-body"><p class="confirm-text">${escapeHtml(message)}</p></div>
         <footer class="modal-foot">

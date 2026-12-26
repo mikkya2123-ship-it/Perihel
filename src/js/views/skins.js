@@ -1,35 +1,40 @@
+import { t, tp, isEn } from '../i18n.js';
 import { icon } from '../icons.js';
-import { esc, fmtFullNum, fmtNum, fmtBytes, normalizeError, plural } from '../ui.js';
+import { esc, fmtFullNum, fmtNum, fmtBytes, normalizeError } from '../ui.js';
 import { loadSkinImageWithFallback, renderSkin2D, createSkin3DViewer } from '../skin-render.js';
 
-const TABS = [
-  ['trending7', 'Популярные'],
-  ['trending30', 'Тренды 30 дн.'],
-  ['all', 'Все скины'],
-  ['player', 'По нику'],
-  ['saved', 'Мои скины'],
-];
+function getTabs() {
+  return [
+    ['trending7', t('Популярные', 'Trending')],
+    ['trending30', t('Тренды 30 дн.', 'Top 30d')],
+    ['all', t('Все скины', 'All skins')],
+    ['player', t('По нику', 'By username')],
+    ['saved', t('Мои скины', 'My skins')],
+  ];
+}
 
-const QUICK_CHIPS = [
-  ['girl', 'Девушки', 'search'],
-  ['boy', 'Парни', 'search'],
-  ['knight', 'Рыцари', 'search'],
-  ['anime', 'Аниме', 'search'],
-  ['demon', 'Демоны', 'search'],
-  ['angel', 'Ангелы', 'search'],
-  ['cat', 'Котики', 'search'],
-  ['dragon', 'Драконы', 'search'],
-  ['frog', 'Лягушки', 'search'],
-  ['hoodie', 'Худи', 'search'],
-  ['cyber', 'Кибер', 'search'],
-  ['christmas', 'Рождество', 'tag'],
-];
+function getQuickChips() {
+  return [
+    ['girl', t('Девушки', 'Girls'), 'search'],
+    ['boy', t('Парни', 'Boys'), 'search'],
+    ['knight', t('Рыцари', 'Knights'), 'search'],
+    ['anime', t('Аниме', 'Anime'), 'search'],
+    ['demon', t('Демоны', 'Demons'), 'search'],
+    ['angel', t('Ангелы', 'Angels'), 'search'],
+    ['cat', t('Котики', 'Cats'), 'search'],
+    ['dragon', t('Драконы', 'Dragons'), 'search'],
+    ['frog', t('Лягушки', 'Frogs'), 'search'],
+    ['hoodie', t('Худи', 'Hoodies'), 'search'],
+    ['cyber', t('Кибер', 'Cyber'), 'search'],
+    ['christmas', t('Рождество', 'Christmas'), 'tag'],
+  ];
+}
 
 function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Не удалось прочитать PNG-файл.'));
+    reader.onerror = () => reject(new Error(t('Не удалось прочитать PNG-файл.', 'Failed to read PNG file.')));
     reader.readAsDataURL(file);
   });
 }
@@ -73,26 +78,26 @@ export function createSkinsView(ctx) {
           ${act ? `<canvas class="skin-canvas" data-active-skin-canvas width="40" height="40"></canvas>` : icon('user', 20)}
         </span>
         <div class="skins-active-copy">
-          <div class="skins-active-title">${act ? esc(act.name) : 'Активный скин не выбран'}</div>
+          <div class="skins-active-title">${act ? esc(act.name) : t('Активный скин не выбран', 'No active skin selected')}</div>
           <div class="skins-active-meta">${
             act
-              ? `${act.variant === 'slim' ? 'Тонкие руки (Alex)' : 'Классика (Steve)'} · ${
+              ? `${act.variant === 'slim' ? t('Тонкие руки (Alex)', 'Slim arms (Alex)') : t('Классика (Steve)', 'Classic (Steve)')} · ${
                   act.appliedOnline
-                    ? 'применён в аккаунте Microsoft'
+                    ? t('применён в аккаунте Microsoft', 'applied to Microsoft account')
                     : isMs
-                      ? 'сохранён локально, можно загрузить в Microsoft'
-                      : 'сохранён локально · подставится в одиночке'
+                      ? t('сохранён локально, можно загрузить в Microsoft', 'saved locally, ready to upload to Microsoft')
+                      : t('сохранён локально · подставится в одиночке', 'saved locally · used in singleplayer')
                 }`
               : isMs
-                ? 'Выберите скин ниже и нажмите «Применить», чтобы загрузить его прямо в аккаунт Minecraft.'
-                : 'Миллионы бесплатных скинов. На локальном профиле выбранный скин автоматически подключается в одиночном мире при запуске; для смены на серверах Mojang нужен вход через Microsoft.'
+                ? t('Выберите скин ниже и нажмите «Применить», чтобы загрузить его прямо в аккаунт Minecraft.', 'Pick a skin below and click “Apply” to upload it straight to your Minecraft account.')
+                : t('Миллионы бесплатных скинов. На локальном профиле выбранный скин автоматически подключается в одиночном мире при запуске; для смены на серверах Mojang нужен вход через Microsoft.', 'Millions of free skins. On a local profile, the selected skin is automatically applied in singleplayer on launch; changing it on Mojang servers requires signing in with Microsoft.')
           }</div>
         </div>
       </div>
       <div class="skins-active-actions">
         <input type="file" accept="image/png" id="skin-import-input" hidden>
-        <button type="button" class="btn btn-ghost btn-sm" data-import-skin>${icon('plus', 14)} Свой PNG</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-open-skins-dir>${icon('folder', 14)} Папка</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-import-skin>${icon('plus', 14)} ${t('Свой PNG', 'Custom PNG')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-open-skins-dir>${icon('folder', 14)} ${t('Папка', 'Folder')}</button>
       </div>
     </section>`;
   }
@@ -101,10 +106,11 @@ export function createSkinsView(ctx) {
     const savedCount = state.saved.length;
     const isPlayer = state.tab === 'player';
     const isSaved = state.tab === 'saved';
+    const quickChips = getQuickChips();
     return `<div class="skins-controls reveal" style="--i:1">
       <div class="browse-bar" style="margin-bottom:12px">
-        <div class="subtabs" role="tablist" aria-label="Разделы скинов">
-          ${TABS.map(
+        <div class="subtabs" role="tablist" aria-label="${t('Разделы скинов', 'Skin sections')}">
+          ${getTabs().map(
             ([id, label]) => `<button type="button" class="subtab${state.tab === id ? ' active' : ''}" role="tab" aria-selected="${state.tab === id}" data-skin-tab="${id}">${label}${id === 'saved' && savedCount ? ` <span class="count">${savedCount}</span>` : ''}</button>`
           ).join('')}
         </div>
@@ -116,25 +122,25 @@ export function createSkinsView(ctx) {
               <div class="lg search-shell" data-glass>
                 <span class="lg__warp"></span><span class="lg__tint"></span>
                 <span class="search-ic">${icon('search', 17)}</span>
-                <input id="skins-search" type="search" placeholder="${isPlayer ? 'Ник игрока Minecraft: Notch, Dream, Technoblade…' : 'Поиск скинов: knight, anime, hoodie, cat, demon…'}" autocomplete="off" spellcheck="false" value="${esc(state.query)}" aria-label="Поиск скинов">
+                <input id="skins-search" type="search" placeholder="${isPlayer ? t('Ник игрока Minecraft: Notch, Dream, Technoblade…', 'Minecraft username: Notch, Dream, Technoblade…') : t('Поиск скинов: knight, anime, hoodie, cat, demon…', 'Search skins: knight, anime, hoodie, cat, demon…')}" autocomplete="off" spellcheck="false" value="${esc(state.query)}" aria-label="${t('Поиск скинов', 'Search skins')}">
               </div>
               <div class="filter-group">
-                <button type="button" class="btn btn-ghost btn-sm" data-skin-search-btn>${icon('search', 14)} Найти</button>
-                ${state.mode === 'all' ? `<button type="button" class="btn btn-quiet btn-sm" data-skin-random title="Случайная страница из 7+ млн скинов">${icon('refresh', 14)} Случайные</button>` : ''}
+                <button type="button" class="btn btn-ghost btn-sm" data-skin-search-btn>${icon('search', 14)} ${t('Найти', 'Search')}</button>
+                ${state.mode === 'all' ? `<button type="button" class="btn btn-quiet btn-sm" data-skin-random title="${t('Случайная страница из 7+ млн скинов', 'Random page from 7M+ skins')}">${icon('refresh', 14)} ${t('Случайные', 'Random')}</button>` : ''}
               </div>
             </div>
             ${
               isPlayer
                 ? ''
-                : `<div class="skin-chips" role="group" aria-label="Категории скинов">
-                    ${QUICK_CHIPS.map(
+                : `<div class="skin-chips" role="group" aria-label="${t('Категории скинов', 'Skin categories')}">
+                    ${quickChips.map(
                       ([slug, label, mode]) => `<button type="button" class="skin-chip${state.activeChip === slug ? ' is-on' : ''}" data-skin-chip="${esc(slug)}" data-chip-mode="${mode}">${esc(label)}</button>`
                     ).join('')}
                     ${extraTags
-                      .filter((t) => !QUICK_CHIPS.some(([s]) => s === t.slug))
+                      .filter((tag) => !quickChips.some(([s]) => s === tag.slug))
                       .slice(0, 6)
                       .map(
-                        (t) => `<button type="button" class="skin-chip${state.activeChip === t.slug ? ' is-on' : ''}" data-skin-chip="${esc(t.slug)}" data-chip-mode="tag">${esc(t.name)} <span class="count">${fmtNum(t.skinsCount)}</span></button>`
+                        (tag) => `<button type="button" class="skin-chip${state.activeChip === tag.slug ? ' is-on' : ''}" data-skin-chip="${esc(tag.slug)}" data-chip-mode="tag">${esc(tag.name)} <span class="count">${fmtNum(tag.skinsCount)}</span></button>`
                       )
                       .join('')}
                   </div>`
@@ -147,8 +153,8 @@ export function createSkinsView(ctx) {
     return `<div class="view">
       <header class="view-head reveal" style="--i:0">
         <div>
-          <h1>Скины</h1>
-          <p>Миллионы скинов из открытых каталогов Crafty и MineSkin. Текстуры берутся напрямую с CDN Mojang, рендерятся в 3D и применяются в Microsoft-аккаунт или сохраняются локально.</p>
+          <h1>${t('Скины', 'Skins')}</h1>
+          <p>${t('Миллионы скинов из открытых каталогов Crafty и MineSkin. Текстуры берутся напрямую с CDN Mojang, рендерятся в 3D и применяются в Microsoft-аккаунт или сохраняются локально.', 'Millions of skins from the open Crafty and MineSkin catalogs. Textures load directly from Mojang’s CDN, render in 3D, and apply to your Microsoft account or save locally.')}</p>
         </div>
       </header>
       ${renderActiveBanner()}
@@ -174,13 +180,13 @@ export function createSkinsView(ctx) {
     const isApplied = item.applied || (activeHash && item.hash === activeHash);
     const isSlim = Boolean(item.slim || item.variant === 'slim');
     const stats = [];
-    if (item.playersCount > 0) stats.push(`${fmtNum(item.playersCount)} игр.`);
-    if (item.views > 0) stats.push(`${fmtNum(item.views)} просм.`);
+    if (item.playersCount > 0) stats.push(t(`${fmtNum(item.playersCount)} игр.`, `${fmtNum(item.playersCount)} ${tp(item.playersCount, ['игр.', 'игр.', 'игр.'], 'player', 'players')}`));
+    if (item.views > 0) stats.push(t(`${fmtNum(item.views)} просм.`, `${fmtNum(item.views)} ${tp(item.views, ['просм.', 'просм.', 'просм.'], 'view', 'views')}`));
     return `<article class="skin-card${isApplied ? ' is-applied' : ''}">
-      <button type="button" class="skin-card-open" data-skin-open="${idx}" title="Открыть 3D-просмотр: ${esc(item.name)}">
+      <button type="button" class="skin-card-open" data-skin-open="${idx}" title="${t(`Открыть 3D-просмотр: ${esc(item.name)}`, `Open 3D preview: ${esc(item.name)}`)}">
         <div class="skin-preview">
           <canvas class="skin-canvas" data-skin-canvas="${idx}" width="80" height="160"></canvas>
-          ${isApplied ? '<span class="skin-badge skin-badge-ok">активен</span>' : isSaved ? '<span class="skin-badge">сохранён</span>' : ''}
+          ${isApplied ? `<span class="skin-badge skin-badge-ok">${t('активен', 'active')}</span>` : isSaved ? `<span class="skin-badge">${t('сохранён', 'saved')}</span>` : ''}
           ${item.legacy ? '<span class="skin-badge skin-badge-left">64×32</span>' : ''}
         </div>
         <div class="skin-meta">
@@ -189,8 +195,8 @@ export function createSkinsView(ctx) {
         </div>
       </button>
       <div class="skin-card-actions">
-        <button type="button" class="btn btn-ghost btn-sm grow" data-skin-apply-quick="${idx}">${icon('check', 13)} ${isApplied ? 'Активен' : 'Применить'}</button>
-        <button type="button" class="icon-btn" data-skin-download-quick="${idx}" title="Скачать PNG в Загрузки" aria-label="Скачать ${esc(item.name)}">${icon('download', 15)}</button>
+        <button type="button" class="btn btn-ghost btn-sm grow" data-skin-apply-quick="${idx}">${icon('check', 13)} ${isApplied ? t('Активен', 'Active') : t('Применить', 'Apply')}</button>
+        <button type="button" class="icon-btn" data-skin-download-quick="${idx}" title="${t('Скачать PNG в Загрузки', 'Download PNG to Downloads')}" aria-label="${t(`Скачать ${esc(item.name)}`, `Download ${esc(item.name)}`)}">${icon('download', 15)}</button>
       </div>
     </article>`;
   }
@@ -249,47 +255,47 @@ export function createSkinsView(ctx) {
     }
     if (state.error) {
       box.innerHTML = `<div class="results-empty" role="alert">
-        <h3>Не удалось загрузить скины</h3>
+        <h3>${t('Не удалось загрузить скины', 'Could not load skins')}</h3>
         <p>${esc(state.error)}</p>
-        <button type="button" class="btn btn-ghost btn-sm" data-skin-retry>${icon('refresh', 14)} Повторить</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-skin-retry>${icon('refresh', 14)} ${t('Повторить', 'Retry')}</button>
       </div>`;
       return;
     }
     if (!list.length) {
       box.innerHTML = state.tab === 'saved'
-        ? `<div class="results-empty"><h3>Пока нет сохранённых скинов</h3><p>Нажмите «Сохранить» на любом скине из каталога или загрузите свой PNG-файл кнопкой «Свой PNG».</p></div>`
+        ? `<div class="results-empty"><h3>${t('Пока нет сохранённых скинов', 'No saved skins yet')}</h3><p>${t('Нажмите «Сохранить» на любом скине из каталога или загрузите свой PNG-файл кнопкой «Свой PNG».', 'Click “Save” on any catalog skin or import your own PNG with “Custom PNG”.')}</p></div>`
         : state.tab === 'player' && !state.query.trim()
-          ? `<div class="results-empty"><h3>Поиск по нику игрока</h3><p>Введите никнейм Minecraft (например, Notch, Dream или Technoblade) и нажмите Enter.</p></div>`
-          : `<div class="results-empty"><h3>По этому запросу ничего не найдено</h3><p>Попробуйте английское ключевое слово (knight, cat, hoodie, demon) или переключитесь на вкладку «Все скины».</p></div>`;
+          ? `<div class="results-empty"><h3>${t('Поиск по нику игрока', 'Search by player username')}</h3><p>${t('Введите никнейм Minecraft (например, Notch, Dream или Technoblade) и нажмите Enter.', 'Enter a Minecraft username (e.g., Notch, Dream, or Technoblade) and press Enter.')}</p></div>`
+          : `<div class="results-empty"><h3>${t('По этому запросу ничего не найдено', 'No skins found')}</h3><p>${t('Попробуйте английское ключевое слово (knight, cat, hoodie, demon) или переключитесь на вкладку «Все скины».', 'Try a keyword like knight, cat, hoodie, or demon, or switch to the “All skins” tab.')}</p></div>`;
       return;
     }
 
     const totalText = state.tab === 'saved'
-      ? `Сохранено ${fmtFullNum(list.length)} ${plural(list.length, ['скин', 'скина', 'скинов'])}`
+      ? t(`Сохранено ${fmtFullNum(list.length)} ${tp(list.length, ['скин', 'скина', 'скинов'], 'skin', 'skins')}`, `${fmtFullNum(list.length)} saved ${tp(list.length, ['скин', 'скина', 'скинов'], 'skin', 'skins')}`)
       : state.mode === 'trending7'
-        ? 'Тренды за 7 дней · топ Crafty'
+        ? t('Тренды за 7 дней · топ Crafty', '7-day trends · Crafty top')
         : state.mode === 'trending30'
-          ? 'Тренды за 30 дней · топ Crafty'
+          ? t('Тренды за 30 дней · топ Crafty', '30-day trends · Crafty top')
           : state.mode === 'player'
-            ? `Найдено ${fmtFullNum(list.length)} ${plural(list.length, ['скин', 'скина', 'скинов'])} игрока`
-            : `В каталоге ${fmtFullNum(state.total)} ${plural(state.total, ['скин', 'скина', 'скинов'])}`;
+            ? t(`Найдено ${fmtFullNum(list.length)} ${tp(list.length, ['скин', 'скина', 'скинов'], 'skin', 'skins')} игрока`, `Found ${fmtFullNum(list.length)} player ${tp(list.length, ['скин', 'скина', 'скинов'], 'skin', 'skins')}`)
+            : t(`В каталоге ${fmtFullNum(state.total)} ${tp(state.total, ['скин', 'скина', 'скинов'], 'skin', 'skins')}`, `${fmtFullNum(state.total)} ${tp(state.total, ['скин', 'скина', 'скинов'], 'skin', 'skins')} in catalog`);
 
     const pager = state.tab === 'saved' || state.mode === 'player' || state.lastPage <= 1
       ? ''
       : `<div class="pager skins-pager">
-          <button type="button" class="btn btn-ghost btn-sm" data-skin-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>${icon('arrowLeft', 14)} Назад</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-skin-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>${icon('arrowLeft', 14)} ${t('Назад', 'Previous')}</button>
           <form class="skin-page-jump" data-skin-jump-form>
-            <span class="muted">стр.</span>
-            <input class="input skin-page-input" type="number" min="1" max="${state.lastPage}" value="${state.page}" aria-label="Номер страницы">
-            <span class="muted">из ${fmtFullNum(state.lastPage)}</span>
+            <span class="muted">${t('стр.', 'page')}</span>
+            <input class="input skin-page-input" type="number" min="1" max="${state.lastPage}" value="${state.page}" aria-label="${t('Номер страницы', 'Page number')}">
+            <span class="muted">${t('из', 'of')} ${fmtFullNum(state.lastPage)}</span>
           </form>
-          <button type="button" class="btn btn-ghost btn-sm" data-skin-page="${state.page + 1}" ${!state.hasMore ? 'disabled' : ''}>Вперёд ${icon('arrowRight', 14)}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-skin-page="${state.page + 1}" ${!state.hasMore ? 'disabled' : ''}>${t('Вперёд', 'Next')} ${icon('arrowRight', 14)}</button>
         </div>`;
 
     box.innerHTML = `
       <div class="scope-line" style="margin-bottom:14px">
         <span class="scope-left">${icon('image', 14)} ${esc(totalText)}</span>
-        ${state.tab !== 'saved' ? `<span class="muted" style="font-size:12px">Источник: ${state.mode === 'all' || state.mode === 'search' ? 'MineSkin · 7M+' : 'Crafty · 39M+'}</span>` : ''}
+        ${state.tab !== 'saved' ? `<span class="muted" style="font-size:12px">${t('Источник:', 'Source:')} ${state.mode === 'all' || state.mode === 'search' ? 'MineSkin · 7M+' : 'Crafty · 39M+'}</span>` : ''}
       </div>
       <div class="skins-grid">${list.map((item, idx) => cardHtml(item, idx, savedIds, activeHash)).join('')}</div>
       ${pager}`;
@@ -311,7 +317,7 @@ export function createSkinsView(ctx) {
     const btn = rootEl.querySelector('[data-skin-tab="saved"]');
     if (!btn) return;
     const n = state.saved.length;
-    btn.innerHTML = `Мои скины${n ? ` <span class="count">${n}</span>` : ''}`;
+    btn.innerHTML = `${t('Мои скины', 'My skins')}${n ? ` <span class="count">${n}</span>` : ''}`;
   }
 
   async function loadSkins() {
@@ -373,7 +379,7 @@ export function createSkinsView(ctx) {
       await refreshSaved();
       refreshActiveBanner();
       updateResultsDom();
-      ctx.toast(outcome?.message || 'Скин применён.', outcome?.appliedOnline ? 'success' : 'info', 5600);
+      ctx.toast(outcome?.message || t('Скин применён.', 'Skin applied.'), outcome?.appliedOnline ? 'success' : 'info', 5600);
       return outcome;
     } catch (error) {
       ctx.toast(normalizeError(error), 'error', 6500);
@@ -392,7 +398,7 @@ export function createSkinsView(ctx) {
       });
       await refreshSaved();
       updateResultsDom();
-      ctx.toast(`«${item.name}» сохранён в «Мои скины».`, 'success');
+      ctx.toast(t(`«${item.name}» сохранён в «Мои скины».`, `“${item.name}” saved to “My skins”.`), 'success');
       return true;
     } catch (error) {
       ctx.toast(normalizeError(error), 'error', 6000);
@@ -406,7 +412,7 @@ export function createSkinsView(ctx) {
         hashOrId: item.hash || item.id,
         name: item.name,
       });
-      ctx.toast(`PNG сохранён: ${path}`, 'success', 5600);
+      ctx.toast(t(`PNG сохранён: ${path}`, `PNG saved: ${path}`), 'success', 5600);
     } catch (error) {
       ctx.toast(normalizeError(error), 'error', 6000);
     }
@@ -436,48 +442,48 @@ export function createSkinsView(ctx) {
     const ctl = ctx.openDrawer({
       labelledBy: 'skin-drawer-title',
       html: `
-        <button type="button" class="icon-btn drawer-close" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+        <button type="button" class="icon-btn drawer-close" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
         <div class="drawer-scroll">
           <div class="skin-drawer-head">
             <h2 id="skin-drawer-title">${esc(item.name)}</h2>
             <p class="muted" style="margin:4px 0 0;font-size:12.5px">
-              ${item.legacy ? 'Формат 64×32 (классический) · ' : 'Формат 64×64 · '}
-              ${item.source === 'local' ? 'Локальный файл' : item.source === 'mineskin' ? 'Каталог MineSkin' : 'Каталог Crafty'}
-              ${item.playersCount > 0 ? ` · ${fmtFullNum(item.playersCount)} игроков` : ''}
+              ${item.legacy ? t('Формат 64×32 (классический) · ', 'Format 64×32 (legacy) · ') : t('Формат 64×64 · ', 'Format 64×64 · ')}
+              ${item.source === 'local' ? t('Локальный файл', 'Local file') : item.source === 'mineskin' ? t('Каталог MineSkin', 'MineSkin catalog') : t('Каталог Crafty', 'Crafty catalog')}
+              ${item.playersCount > 0 ? t(` · ${fmtFullNum(item.playersCount)} игроков`, ` · ${fmtFullNum(item.playersCount)} ${tp(item.playersCount, ['игроков', 'игроков', 'игроков'], 'player', 'players')}`) : ''}
             </p>
           </div>
           <div class="skin-3d-wrap">
-            <div class="skin-3d-mount" id="skin-3d-mount"><span class="muted">Загружаем текстуру…</span></div>
-            <p class="skin-3d-hint">Потяните мышкой, чтобы повернуть</p>
+            <div class="skin-3d-mount" id="skin-3d-mount"><span class="muted">${t('Загружаем текстуру…', 'Loading texture…')}</span></div>
+            <p class="skin-3d-hint">${t('Потяните мышкой, чтобы повернуть', 'Drag to rotate')}</p>
           </div>
           <div class="skin-drawer-controls">
-            <div class="seg" role="group" aria-label="Модель рук">
+            <div class="seg" role="group" aria-label="${t('Модель рук', 'Arm model')}">
               <button type="button" class="seg-btn${variant === 'classic' ? ' active' : ''}" data-skin-var="classic">Classic (Steve)</button>
               <button type="button" class="seg-btn${variant === 'slim' ? ' active' : ''}" data-skin-var="slim">Slim (Alex)</button>
             </div>
             <div class="skin-view-btns">
-              <button type="button" class="btn btn-ghost btn-sm" data-skin-pose="front">Спереди</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-skin-pose="back">Сзади</button>
-              <button type="button" class="btn btn-ghost btn-sm${spinning ? ' is-on' : ''}" data-skin-spin>${icon('refresh', 13)} Вращать</button>
-              <button type="button" class="btn btn-ghost btn-sm is-on" data-skin-overlay>${icon('layers', 13)} Второй слой</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-skin-pose="front">${t('Спереди', 'Front')}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-skin-pose="back">${t('Сзади', 'Back')}</button>
+              <button type="button" class="btn btn-ghost btn-sm${spinning ? ' is-on' : ''}" data-skin-spin>${icon('refresh', 13)} ${t('Вращать', 'Spin')}</button>
+              <button type="button" class="btn btn-ghost btn-sm is-on" data-skin-overlay>${icon('layers', 13)} ${t('Второй слой', 'Outer layer')}</button>
             </div>
           </div>
           <div class="skin-flat-row">
-            <div class="skin-flat-card"><canvas id="skin-flat-front" width="64" height="128"></canvas><span>Спереди</span></div>
-            <div class="skin-flat-card"><canvas id="skin-flat-back" width="64" height="128"></canvas><span>Сзади</span></div>
-            <div class="skin-flat-card"><canvas id="skin-flat-head" width="64" height="64"></canvas><span>Голова</span></div>
+            <div class="skin-flat-card"><canvas id="skin-flat-front" width="64" height="128"></canvas><span>${t('Спереди', 'Front')}</span></div>
+            <div class="skin-flat-card"><canvas id="skin-flat-back" width="64" height="128"></canvas><span>${t('Сзади', 'Back')}</span></div>
+            <div class="skin-flat-card"><canvas id="skin-flat-head" width="64" height="64"></canvas><span>${t('Голова', 'Head')}</span></div>
           </div>
           <p class="dep-note">${
             isMs
-              ? 'Кнопка «Применить» загрузит скин прямо в ваш Microsoft-аккаунт Minecraft через официальный API Mojang.'
-              : 'Вы используете локальный офлайн-профиль. При запуске игры Helios автоматически подключит скин для одиночного мира (через ресурспак HeliosSkin.zip или папку CustomSkinLoader/OfflineSkins, если такой мод установлен). Для смены скина на онлайн-серверах войдите через Microsoft.'
+              ? t('Кнопка «Применить» загрузит скин прямо в ваш Microsoft-аккаунт Minecraft через официальный API Mojang.', '“Apply” uploads this skin directly to your Minecraft Microsoft account via the official Mojang API.')
+              : t('Вы используете локальный офлайн-профиль. При запуске игры Helios автоматически подключит скин для одиночного мира (через ресурспак HeliosSkin.zip или папку CustomSkinLoader/OfflineSkins, если такой мод установлен). Для смены скина на онлайн-серверах войдите через Microsoft.', 'You are using a local offline profile. On launch, Helios automatically applies this skin in singleplayer (via the HeliosSkin.zip resource pack or CustomSkinLoader/OfflineSkins if installed). Sign in with Microsoft to change skins on online servers.')
           }</p>
-          ${isSavedTab ? `<div style="margin-top:14px"><button type="button" class="btn btn-quiet btn-sm" style="color:var(--danger)" data-skin-delete>${icon('trash', 14)} Удалить из «Моих скинов»</button></div>` : ''}
+          ${isSavedTab ? `<div style="margin-top:14px"><button type="button" class="btn btn-quiet btn-sm" style="color:var(--danger)" data-skin-delete>${icon('trash', 14)} ${t('Удалить из «Моих скинов»', 'Remove from “My skins”')}</button></div>` : ''}
         </div>
         <div class="drawer-foot">
-          <button type="button" class="btn btn-primary" data-skin-apply>${icon('check', 15)} Применить</button>
-          <button type="button" class="btn btn-ghost" data-skin-save>${icon('plus', 15)} ${isSaved ? 'Обновить в моих' : 'В мои скины'}</button>
-          <button type="button" class="btn btn-ghost" data-skin-download>${icon('download', 15)} Скачать PNG</button>
+          <button type="button" class="btn btn-primary" data-skin-apply>${icon('check', 15)} ${t('Применить', 'Apply')}</button>
+          <button type="button" class="btn btn-ghost" data-skin-save>${icon('plus', 15)} ${isSaved ? t('Обновить в моих', 'Update saved') : t('В мои скины', 'Save to My skins')}</button>
+          <button type="button" class="btn btn-ghost" data-skin-download>${icon('download', 15)} ${t('Скачать PNG', 'Download PNG')}</button>
         </div>`,
       onClose: () => {
         viewer3d?.destroy();
@@ -521,7 +527,7 @@ export function createSkinsView(ctx) {
         const applyBtn = ctl.el.querySelector('[data-skin-apply]');
         if (applyBtn) {
           applyBtn.disabled = false;
-          applyBtn.innerHTML = `${icon('check', 15)} Применить`;
+          applyBtn.innerHTML = `${icon('check', 15)} ${t('Применить', 'Apply')}`;
         }
         rebuildPreviews();
         return;
@@ -547,10 +553,10 @@ export function createSkinsView(ctx) {
       if (btn.matches('[data-skin-apply]')) {
         const orig = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = `${icon('refresh', 15, 'spin')} Применяем…`;
+        btn.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Применяем…', 'Applying…')}`;
         try {
           await applySkinItem(item, variant);
-          btn.innerHTML = `${icon('check', 15)} Применён`;
+          btn.innerHTML = `${icon('check', 15)} ${t('Применён', 'Applied')}`;
         } catch {
           btn.disabled = false;
           btn.innerHTML = orig;
@@ -561,7 +567,7 @@ export function createSkinsView(ctx) {
         btn.disabled = true;
         const ok = await saveSkinItem(item, variant);
         btn.disabled = false;
-        if (ok) btn.innerHTML = `${icon('check', 15)} Сохранено`;
+        if (ok) btn.innerHTML = `${icon('check', 15)} ${t('Сохранено', 'Saved')}`;
         return;
       }
       if (btn.matches('[data-skin-download]')) {
@@ -570,9 +576,9 @@ export function createSkinsView(ctx) {
       }
       if (btn.matches('[data-skin-delete]')) {
         const ok = await ctx.confirmDialog({
-          title: 'Удалить скин из «Моих скинов»?',
-          message: `Файл «${item.name}» будет удалён из папки Helios.`,
-          confirmText: 'Удалить',
+          title: t('Удалить скин из «Моих скинов»?', 'Remove skin from “My skins”?'),
+          message: t(`Файл «${item.name}» будет удалён из папки Helios.`, `“${item.name}” will be deleted from the Helios folder.`),
+          confirmText: t('Удалить', 'Delete'),
           danger: true,
         });
         if (!ok) return;
@@ -586,7 +592,7 @@ export function createSkinsView(ctx) {
           syncSavedBadge();
           ctx.closeDrawer();
           updateResultsDom();
-          ctx.toast('Скин удалён.', 'success');
+          ctx.toast(t('Скин удалён.', 'Skin removed.'), 'success');
         } catch (error) {
           ctx.toast(normalizeError(error), 'error');
         }
@@ -643,13 +649,13 @@ export function createSkinsView(ctx) {
       if (!file) return;
       try {
         if (file.type !== 'image/png' && !/\.png$/i.test(file.name)) {
-          throw new Error('Поддерживаются только PNG-скины (64×64 или 64×32).');
+          throw new Error(t('Поддерживаются только PNG-скины (64×64 или 64×32).', 'Only PNG skins (64×64 or 64×32) are supported.'));
         }
         const base64 = await readFileAsBase64(file);
-        const name = file.name.replace(/\.png$/i, '').slice(0, 48) || 'Мой скин';
+        const name = file.name.replace(/\.png$/i, '').slice(0, 48) || t('Мой скин', 'My skin');
         const saved = await ctx.api.invoke('skins_import', { name, variant: 'classic', pngBase64: base64 });
         await refreshSaved();
-        ctx.toast(`Скин «${saved.name}» добавлен в «Мои скины».`, 'success');
+        ctx.toast(t(`Скин «${saved.name}» добавлен в «Мои скины».`, `Skin “${saved.name}” added to “My skins”.`), 'success');
         if (state.tab === 'saved') updateResultsDom();
         openSkinDrawer({ ...saved, source: 'local', textureUrl: '', slim: saved.variant === 'slim' });
       } catch (error) {
@@ -781,11 +787,12 @@ export function createSkinsView(ctx) {
           extraTags = tags;
           const chipsEl = rootEl?.isConnected ? rootEl.querySelector('.skin-chips') : null;
           if (chipsEl && ctx.state.route === 'skins') {
+            const quickChips = getQuickChips();
             const extraHtml = extraTags
-              .filter((t) => !QUICK_CHIPS.some(([s]) => s === t.slug))
+              .filter((tag) => !quickChips.some(([s]) => s === tag.slug))
               .slice(0, 6)
               .map(
-                (t) => `<button type="button" class="skin-chip${state.activeChip === t.slug ? ' is-on' : ''}" data-skin-chip="${esc(t.slug)}" data-chip-mode="tag">${esc(t.name)} <span class="count">${fmtNum(t.skinsCount)}</span></button>`
+                (tag) => `<button type="button" class="skin-chip${state.activeChip === tag.slug ? ' is-on' : ''}" data-skin-chip="${esc(tag.slug)}" data-chip-mode="tag">${esc(tag.name)} <span class="count">${fmtNum(tag.skinsCount)}</span></button>`
               )
               .join('');
             if (extraHtml) chipsEl.insertAdjacentHTML('beforeend', extraHtml);

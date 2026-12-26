@@ -1,14 +1,25 @@
 import { icon } from '../icons.js';
+import { t, tp, isEn } from '../i18n.js';
 import { avatarFieldHtml, bindAvatarPicker } from '../avatar-picker.js';
 import { esc, fmtNum, normalizeError, syncRangeTrack } from '../ui.js';
 import { invoke } from '../api.js';
 
 const LOADER_HINTS = {
-  vanilla: 'Чистая игра без модов: базовая версия Minecraft.',
-  fabric: 'Лёгкий загрузчик для модов производительности и оптимизации. Рекомендуем его.',
-  quilt: 'Форк Fabric с собственными расширениями; подходит для большинства модов Fabric.',
-  forge: 'Классический загрузчик крупных модовых сборок. Установка дольше остальных.',
-  neoforge: 'Современный форк Forge для новых версий Minecraft и больших модпаков.',
+  get vanilla() {
+    return t('Чистая игра без модов: базовая версия Minecraft.', 'Pure unmodded game: the official Minecraft client.');
+  },
+  get fabric() {
+    return t('Лёгкий загрузчик для модов производительности и оптимизации. Рекомендуем его.', 'Lightweight loader for performance and optimization mods. Recommended.');
+  },
+  get quilt() {
+    return t('Форк Fabric с собственными расширениями; подходит для большинства модов Fabric.', 'Fabric fork with extra features; compatible with most Fabric mods.');
+  },
+  get forge() {
+    return t('Классический загрузчик крупных модовых сборок. Установка дольше остальных.', 'Classic loader for large modpacks. Takes longer to install.');
+  },
+  get neoforge() {
+    return t('Современный форк Forge для новых версий Minecraft и больших модпаков.', 'Modern Forge fork for newer Minecraft versions and large modpacks.');
+  },
 };
 
 export function sortVersions(versions) {
@@ -47,12 +58,12 @@ export function refreshCombobox(ctx) {
   }
   const empty = !items.length;
   menu.innerHTML = empty
-    ? '<div class="combo-empty">Ничего не найдено. Проверьте написание или обновите список версий.</div>'
+    ? `<div class="combo-empty">${t('Ничего не найдено. Проверьте написание или обновите список версий.', 'No matches found. Check spelling or refresh the version list.')}</div>`
     : items
         .map((v) => {
           const id = esc(v.id);
-          const tag = v.kind === 'release' ? '' : ({ snapshot: 'снапшот', old_beta: 'бета', old_alpha: 'альфа' }[v.kind] || v.kind);
-          const latest = v.id === ctx.data.versions?.latestRelease ? ' · последний релиз' : v.id === ctx.data.versions?.latestSnapshot ? ' · последний снапшот' : '';
+          const tag = v.kind === 'release' ? '' : ({ snapshot: t('снапшот', 'snapshot'), old_beta: t('бета', 'beta'), old_alpha: t('альфа', 'alpha') }[v.kind] || v.kind);
+          const latest = v.id === ctx.data.versions?.latestRelease ? t(' · последний релиз', ' · latest release') : v.id === ctx.data.versions?.latestSnapshot ? t(' · последний снапшот', ' · latest snapshot') : '';
           return `<button type="button" class="combo-option${v.id === ctx.data.form.versionId ? ' is-selected' : ''}" role="option" aria-selected="${v.id === ctx.data.form.versionId}" data-version-option="${id}">
             <span>${id}</span>
             <span class="combo-tag">${esc(tag)}${latest}</span>
@@ -66,7 +77,7 @@ export function refreshLoaderVersions(ctx, root) {
   if (!group) return;
   const { loading, error, items } = ctx.data.loaderVersions;
   if (ctx.data.form.loader === 'vanilla') {
-    group.innerHTML = `<p class="field-hint">Vanilla не требует выбора сборки: это официальный клиент Mojang.</p>`;
+    group.innerHTML = `<p class="field-hint">${t('Vanilla не требует выбора сборки: это официальный клиент Mojang.', 'Vanilla needs no loader build — it uses the official Mojang client.')}</p>`;
     const panel = root.querySelector('[data-loader-hint]');
     if (panel) panel.textContent = LOADER_HINTS.vanilla;
     return;
@@ -74,23 +85,23 @@ export function refreshLoaderVersions(ctx, root) {
   const hintPanel = root.querySelector('[data-loader-hint]');
   if (hintPanel) hintPanel.textContent = LOADER_HINTS[ctx.data.form.loader] || '';
   if (loading) {
-    group.innerHTML = `<p class="field-hint">${icon('refresh', 13, 'spin')} Получаем список сборок…</p>`;
+    group.innerHTML = `<p class="field-hint">${icon('refresh', 13, 'spin')} ${t('Получаем список сборок…', 'Loading builds…')}</p>`;
     return;
   }
   if (error) {
-    group.innerHTML = `<div class="field-error">${escapeAttr(error)} <button type="button" class="link-btn" data-retry-loaders>Повторить</button></div>`;
+    group.innerHTML = `<div class="field-error">${escapeAttr(error)} <button type="button" class="link-btn" data-retry-loaders>${t('Повторить', 'Retry')}</button></div>`;
     return;
   }
   if (!items.length) {
-    group.innerHTML = `<p class="field-error">Для этой версии Minecraft сборок нет. Выберите другую версию или Vanilla.</p>`;
+    group.innerHTML = `<p class="field-error">${t('Для этой версии Minecraft сборок нет. Выберите другую версию или Vanilla.', 'No builds available for this Minecraft version. Pick another version or Vanilla.')}</p>`;
     return;
   }
   const selected = ctx.data.form.loaderVersion;
   group.innerHTML = `<div class="select-wrap">
-    <select class="select" id="f-loader-version" aria-label="Версия загрузчика">
+    <select class="select" id="f-loader-version" aria-label="${t('Версия загрузчика', 'Loader version')}">
       ${items
         .map(
-          (v) => `<option value="${escapeAttr(v.version)}"${v.version === selected ? ' selected' : ''}>${escapeAttr(v.version)}${v.stable ? ' · стабильная' : ' · экспериментальная'}</option>`
+          (v) => `<option value="${escapeAttr(v.version)}"${v.version === selected ? ' selected' : ''}>${escapeAttr(v.version)}${v.stable ? t(' · стабильная', ' · stable') : t(' · экспериментальная', ' · experimental')}</option>`
         )
         .join('')}
     </select>
@@ -216,17 +227,17 @@ export function renderVersionModal(modalEl, ctx) {
     const btn = e.target.closest('[data-refresh-versions]');
     if (!btn) return;
     btn.disabled = true;
-    btn.innerHTML = `${icon('refresh', 13, 'spin')} Обновляем…`;
+    btn.innerHTML = `${icon('refresh', 13, 'spin')} ${t('Обновляем…', 'Refreshing…')}`;
     try {
       const catalog = await ctx.refreshVersions();
       ctx.data.comboQuery = '';
       refreshCombobox(ctx);
-      ctx.toast(`Список версий обновлён: ${catalog.counts.total}`, 'success');
+      ctx.toast(t(`Список версий обновлён: ${catalog.counts.total}`, `Version list updated: ${catalog.counts.total}`), 'success');
     } catch (error) {
       ctx.toast(String(error), 'error');
     } finally {
       btn.disabled = false;
-      btn.innerHTML = 'Обновить';
+      btn.innerHTML = t('Обновить', 'Refresh');
     }
   });
 
@@ -285,7 +296,7 @@ export function renderVersionModal(modalEl, ctx) {
     }
     if (memInput) memInput.value = String(n);
     const readout = modalEl.querySelector('[data-memory-readout]');
-    if (readout) readout.textContent = `${n} МБ`;
+    if (readout) readout.textContent = `${n} ${t('МБ', 'MB')}`;
     modalEl.querySelectorAll('[data-mem-preset]').forEach((b) => {
       b.classList.toggle('is-active', Number(b.dataset.memPreset) === n);
     });
@@ -306,7 +317,7 @@ export function renderVersionModal(modalEl, ctx) {
         syncRangeTrack(memRange);
       }
       const readout = modalEl.querySelector('[data-memory-readout]');
-      if (readout) readout.textContent = `${clamped} МБ`;
+      if (readout) readout.textContent = `${clamped} ${t('МБ', 'MB')}`;
     }
   });
   memInput?.addEventListener('change', () => syncMemory(memInput.value));
@@ -342,19 +353,19 @@ export function renderVersionModal(modalEl, ctx) {
     const loader = ctx.data.form.loader;
     const loaderVersion = ctx.data.form.loaderVersion;
     if (!name) {
-      errorEl.textContent = 'Дайте инстансу понятное имя: оно появится в списке слева.';
+      errorEl.textContent = t('Дайте инстансу понятное имя: оно появится в списке слева.', 'Give the instance a name — it appears in the sidebar.');
       errorEl.hidden = false;
       modalEl.querySelector('#f-name').focus();
       return;
     }
     if (!versionId) {
-      errorEl.textContent = 'Выберите версию Minecraft из списка.';
+      errorEl.textContent = t('Выберите версию Minecraft из списка.', 'Choose a Minecraft version from the list.');
       errorEl.hidden = false;
       input.focus();
       return;
     }
     if (loader !== 'vanilla' && !loaderVersion) {
-      errorEl.textContent = 'Выберите версию загрузчика или переключитесь на Vanilla.';
+      errorEl.textContent = t('Выберите версию загрузчика или переключитесь на Vanilla.', 'Choose a loader version or switch to Vanilla.');
       errorEl.hidden = false;
       return;
     }
@@ -366,7 +377,7 @@ export function renderVersionModal(modalEl, ctx) {
         height: Math.round(Number(modalEl.querySelector('[data-res-h]')?.value)),
       };
       if (!(resolution.width >= 320 && resolution.height >= 240 && resolution.width <= 7680 && resolution.height <= 4320)) {
-        errorEl.textContent = 'Разрешение должно быть в пределах 320×240 … 7680×4320.';
+        errorEl.textContent = t('Разрешение должно быть в пределах 320×240 … 7680×4320.', 'Resolution must be between 320×240 and 7680×4320.');
         errorEl.hidden = false;
         return;
       }
@@ -374,7 +385,7 @@ export function renderVersionModal(modalEl, ctx) {
     const presets = [...modalEl.querySelectorAll('input[name="mod-preset"]:checked')].map((el) => el.value);
     const submit = modalEl.querySelector('[data-submit]');
     submit.disabled = true;
-    submit.innerHTML = `${icon('refresh', 15, 'spin')} Создаём…`;
+    submit.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Создаём…', 'Creating…')}`;
     try {
       const data = await invokeCreate({
         name,
@@ -388,7 +399,7 @@ export function renderVersionModal(modalEl, ctx) {
       const createdId = data.settings.activeInstance;
       ctx.applyBootstrap(data);
       if (loader !== 'vanilla' && presets.length && createdId) {
-        submit.innerHTML = `${icon('refresh', 15, 'spin')} Ставим моды…`;
+        submit.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Ставим моды…', 'Installing mods…')}`;
         try {
           const outcome = await invoke('install_preset_mods', {
             instanceId: createdId,
@@ -399,15 +410,15 @@ export function renderVersionModal(modalEl, ctx) {
           const okCount = outcome?.installed?.length || 0;
           const skipCount = outcome?.skipped?.length || 0;
           ctx.toast(
-            `Инстанс «${name}» готов! Установлено модов: ${okCount}${skipCount ? ` (недоступно для ${versionId}: ${outcome.skipped.join(', ')})` : ''}.`,
+            t(`Инстанс «${name}» готов! Установлено модов: ${okCount}${skipCount ? ` (недоступно для ${versionId}: ${outcome.skipped.join(', ')})` : ''}.`, `Instance "${name}" is ready! Installed ${okCount} ${tp(okCount, ['мод', 'мода', 'модов'], 'mod', 'mods')}${skipCount ? ` (unavailable for ${versionId}: ${outcome.skipped.join(', ')})` : ''}.`),
             'success',
             6800
           );
         } catch (err) {
-          ctx.toast(`Инстанс создан, но часть пресетов не поставилась: ${normalizeError(err)}`, 'info', 6800);
+          ctx.toast(t(`Инстанс создан, но часть пресетов не поставилась: ${normalizeError(err)}`, `Instance created, but some presets failed to install: ${normalizeError(err)}`), 'info', 6800);
         }
       } else {
-        ctx.toast(`Инстанс «${name}» создан. Нажмите «Играть», и Helios докачает нужные файлы.`, 'success', 6000);
+        ctx.toast(t(`Инстанс «${name}» создан. Нажмите «Играть», и Helios докачает нужные файлы.`, `Instance "${name}" created. Click Play and Helios will download the required files.`), 'success', 6000);
       }
       ctx.closeModal();
       ctx.navigate('launch');
@@ -415,7 +426,7 @@ export function renderVersionModal(modalEl, ctx) {
       errorEl.textContent = normalizeError(error);
       errorEl.hidden = false;
       submit.disabled = false;
-      submit.innerHTML = `${icon('plus', 15)} Создать инстанс`;
+      submit.innerHTML = `${icon('plus', 15)} ${t('Создать инстанс', 'Create instance')}`;
     }
   });
 
@@ -429,40 +440,40 @@ async function invokeCreate(input) {
 export function createModalHtml(ctx) {
   const f = ctx.data.form;
   const loaders = [
-    ['vanilla', 'Vanilla', 'Без модов, чистый клиент игры'],
-    ['fabric', 'Fabric', 'Лёгкий, быстрый, для оптимизации'],
-    ['quilt', 'Quilt', 'Форк Fabric с расширениями'],
-    ['forge', 'Forge', 'Классика крупных сборок'],
-    ['neoforge', 'NeoForge', 'Новый Forge для свежих версий'],
+    ['vanilla', 'Vanilla', t('Без модов, чистый клиент игры', 'No mods, official client')],
+    ['fabric', 'Fabric', t('Лёгкий, быстрый, для оптимизации', 'Light, fast, great for optimization')],
+    ['quilt', 'Quilt', t('Форк Fabric с расширениями', 'Fabric fork with extensions')],
+    ['forge', 'Forge', t('Классика крупных сборок', 'Classic choice for large modpacks')],
+    ['neoforge', 'NeoForge', t('Новый Forge для свежих версий', 'Modern Forge for newer versions')],
   ];
   return `
   <header class="modal-head">
     <div>
-      <h2 id="modal-title" class="modal-title">Новый инстанс</h2>
-      <p class="modal-sub">Один инстанс: свой набор модов, миров и настроек. Файлы игры скачаются при первом запуске.</p>
+      <h2 id="modal-title" class="modal-title">${t('Новый инстанс', 'New instance')}</h2>
+      <p class="modal-sub">${t('Один инстанс: свой набор модов, миров и настроек. Файлы игры скачаются при первом запуске.', 'Each instance has its own mods, worlds, and settings. Game files download on first launch.')}</p>
     </div>
-    <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+    <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
   </header>
   <form class="modal-body" novalidate>
     <div class="field">
-      <label class="field-label" for="f-name">Название</label>
-      <input class="input" id="f-name" name="name" maxlength="60" autocomplete="off" placeholder="Например, Выживание с друзьями" value="${escapeAttr(f.name)}" data-autofocus>
+      <label class="field-label" for="f-name">${t('Название', 'Name')}</label>
+      <input class="input" id="f-name" name="name" maxlength="60" autocomplete="off" placeholder="${t('Например, Выживание с друзьями', 'e.g. Survival with friends')}" value="${escapeAttr(f.name)}" data-autofocus>
     </div>
     ${avatarFieldHtml({ value: f.avatar })}
     <div class="field">
-      <label class="field-label" for="f-version-input">Версия Minecraft</label>
+      <label class="field-label" for="f-version-input">${t('Версия Minecraft', 'Minecraft version')}</label>
       <div class="combo">
         <div class="combo-input-wrap">
-          <input class="input combo-input" id="f-version-input" data-version-input role="combobox" aria-expanded="false" aria-controls="f-version-menu" aria-autocomplete="list" autocomplete="off" placeholder="${ctx.data.versions ? `Последний релиз: ${escapeAttr(ctx.data.versions.latestRelease)}` : 'Загрузка списка версий…'}" value="${escapeAttr(f.versionId)}">
-          <button type="button" class="combo-toggle" data-combo-toggle aria-label="Открыть список версий">${icon('chevronDown', 15)}</button>
+          <input class="input combo-input" id="f-version-input" data-version-input role="combobox" aria-expanded="false" aria-controls="f-version-menu" aria-autocomplete="list" autocomplete="off" placeholder="${ctx.data.versions ? t(`Последний релиз: ${escapeAttr(ctx.data.versions.latestRelease)}`, `Latest release: ${escapeAttr(ctx.data.versions.latestRelease)}`) : t('Загрузка списка версий…', 'Loading versions…')}" value="${escapeAttr(f.versionId)}">
+          <button type="button" class="combo-toggle" data-combo-toggle aria-label="${t('Открыть список версий', 'Open version list')}">${icon('chevronDown', 15)}</button>
         </div>
         <div class="combo-menu" id="f-version-menu" data-combo-menu role="listbox" hidden></div>
       </div>
-      <p class="field-hint">${ctx.data.versions ? `${ctx.data.versions.counts.total} версий из официального каталога Mojang: релизы, снапшоты, старые альфы и беты.` : 'Получаем официальный каталог версий Mojang…'} <button type="button" class="link-btn" data-refresh-versions>Обновить</button></p>
+      <p class="field-hint">${ctx.data.versions ? t(`${ctx.data.versions.counts.total} версий из официального каталога Mojang: релизы, снапшоты, старые альфы и беты.`, `${ctx.data.versions.counts.total} versions from the official Mojang manifest: releases, snapshots, old alphas, and betas.`) : t('Получаем официальный каталог версий Mojang…', 'Fetching official Mojang version manifest…')} <button type="button" class="link-btn" data-refresh-versions>${t('Обновить', 'Refresh')}</button></p>
     </div>
     <div class="field">
-      <span class="field-label">Загрузчик модов</span>
-      <div class="loader-options" role="radiogroup" aria-label="Загрузчик модов">
+      <span class="field-label">${t('Загрузчик модов', 'Mod loader')}</span>
+      <div class="loader-options" role="radiogroup" aria-label="${t('Загрузчик модов', 'Mod loader')}">
         ${loaders
           .map(
             ([id, label, title]) => `<div class="loader-opt" title="${escapeAttr(title)}">
@@ -476,50 +487,50 @@ export function createModalHtml(ctx) {
     </div>
     <div class="field" data-loader-versions></div>
     <div class="field" data-presets-wrap>
-      <span class="field-label">Стартовый набор модов <span class="optional">для Fabric / Quilt / Forge / NeoForge</span></span>
+      <span class="field-label">${t('Стартовый набор модов', 'Starter mod presets')} <span class="optional">${t('для Fabric / Quilt / Forge / NeoForge', 'for Fabric / Quilt / Forge / NeoForge')}</span></span>
       <div class="preset-grid">
-        <label class="preset-card"><input type="checkbox" name="mod-preset" value="fps"><span><strong>Больше FPS</strong><small>Sodium/Embeddium, Lithium, FerriteCore, EntityCulling</small></span></label>
-        <label class="preset-card"><input type="checkbox" name="mod-preset" value="shaders"><span><strong>Шейдеры</strong><small>Iris Shaders или Oculus + зависимости</small></span></label>
-        <label class="preset-card"><input type="checkbox" name="mod-preset" value="coop"><span><strong>Игра с друзьями</strong><small>e4mc — открыть мир по ссылке без хостинга</small></span></label>
+        <label class="preset-card"><input type="checkbox" name="mod-preset" value="fps"><span><strong>${t('Больше FPS', 'More FPS')}</strong><small>Sodium/Embeddium, Lithium, FerriteCore, EntityCulling</small></span></label>
+        <label class="preset-card"><input type="checkbox" name="mod-preset" value="shaders"><span><strong>${t('Шейдеры', 'Shaders')}</strong><small>${t('Iris Shaders или Oculus + зависимости', 'Iris Shaders or Oculus + dependencies')}</small></span></label>
+        <label class="preset-card"><input type="checkbox" name="mod-preset" value="coop"><span><strong>${t('Игра с друзьями', 'Play with friends')}</strong><small>${t('e4mc — открыть мир по ссылке без хостинга', 'e4mc — share your world via link, no server needed')}</small></span></label>
       </div>
     </div>
     <div class="field">
       <div class="memory-head">
-        <label class="field-label" for="f-memory">Оперативная память</label>
-        <span class="memory-value" data-memory-readout>${ctx.data.form.memoryMb} МБ</span>
+        <label class="field-label" for="f-memory">${t('Оперативная память', 'Memory (RAM)')}</label>
+        <span class="memory-value" data-memory-readout>${ctx.data.form.memoryMb} ${t('МБ', 'MB')}</span>
       </div>
       ${(() => {
         const sm = ctx.data.systemMemory || { totalMb: 16384, availableMb: 8192, recommendedMb: 6144, safeMaxMb: 12288 };
         const maxGb = Math.max(2, Math.round(sm.safeMaxMb / 1024));
         const presetsMb = [2048, 4096, 6144, 8192, 12288].filter((v) => v <= sm.safeMaxMb);
         return `<div class="memory-range">
-          <span class="range-end">512 МБ</span>
-          <input type="range" data-memory-range min="512" max="${sm.safeMaxMb}" step="256" value="${Math.min(sm.safeMaxMb, Math.max(512, f.memoryMb))}" aria-label="Ползунок памяти">
-          <span class="range-end">${maxGb} ГБ</span>
+          <span class="range-end">512 ${t('МБ', 'MB')}</span>
+          <input type="range" data-memory-range min="512" max="${sm.safeMaxMb}" step="256" value="${Math.min(sm.safeMaxMb, Math.max(512, f.memoryMb))}" aria-label="${t('Ползунок памяти', 'Memory slider')}">
+          <span class="range-end">${maxGb} ${t('ГБ', 'GB')}</span>
           <input class="input" id="f-memory" data-memory-number type="number" min="512" max="${sm.safeMaxMb}" step="256" value="${Math.min(sm.safeMaxMb, f.memoryMb)}" style="width:104px;padding:0 8px;text-align:center">
         </div>
         <div class="mem-presets">
-          ${presetsMb.map((v) => `<button type="button" class="mem-preset-btn${v === f.memoryMb ? ' is-active' : ''}${v === sm.recommendedMb ? ' is-rec' : ''}" data-mem-preset="${v}">${v / 1024} ГБ${v === sm.recommendedMb ? ' · советуем' : ''}</button>`).join('')}
+          ${presetsMb.map((v) => `<button type="button" class="mem-preset-btn${v === f.memoryMb ? ' is-active' : ''}${v === sm.recommendedMb ? ' is-rec' : ''}" data-mem-preset="${v}">${v / 1024} ${t('ГБ', 'GB')}${v === sm.recommendedMb ? t(' · советуем', ' · recommended') : ''}</button>`).join('')}
         </div>
-        <p class="field-hint">На ПК: ${Math.round(sm.totalMb / 1024)} ГБ ОЗУ (свободно ${(sm.availableMb / 1024).toFixed(1)} ГБ). Безопасный максимум для игры: ${maxGb} ГБ.</p>`;
+        <p class="field-hint">${t(`На ПК: ${Math.round(sm.totalMb / 1024)} ГБ ОЗУ (свободно ${(sm.availableMb / 1024).toFixed(1)} ГБ). Безопасный максимум для игры: ${maxGb} ГБ.`, `System RAM: ${Math.round(sm.totalMb / 1024)} GB (${(sm.availableMb / 1024).toFixed(1)} GB free). Safe maximum for the game: ${maxGb} GB.`)}</p>`;
       })()}
     </div>
     <div class="field">
-      <span class="field-label">Окно игры <span class="optional">необязательно</span></span>
+      <span class="field-label">${t('Окно игры', 'Game window')} <span class="optional">${t('необязательно', 'optional')}</span></span>
       <div class="resolution-row">
-        <label class="inline-check"><input type="checkbox" id="f-custom-res" ${f.resolution ? 'checked' : ''}> Своё разрешение окна</label>
+        <label class="inline-check"><input type="checkbox" id="f-custom-res" ${f.resolution ? 'checked' : ''}> ${t('Своё разрешение окна', 'Custom window resolution')}</label>
         <div class="res-inputs" data-res-inputs>
-          <input class="input" data-res-w data-res-input type="number" min="320" max="7680" step="1" value="${f.resolution?.width || 1920}" aria-label="Ширина окна" disabled>
+          <input class="input" data-res-w data-res-input type="number" min="320" max="7680" step="1" value="${f.resolution?.width || 1920}" aria-label="${t('Ширина окна', 'Window width')}" disabled>
           <span>×</span>
-          <input class="input" data-res-h data-res-input type="number" min="240" max="4320" step="1" value="${f.resolution?.height || 1080}" aria-label="Высота окна" disabled>
+          <input class="input" data-res-h data-res-input type="number" min="240" max="4320" step="1" value="${f.resolution?.height || 1080}" aria-label="${t('Высота окна', 'Window height')}" disabled>
         </div>
       </div>
-      <p class="field-hint">Без галочки игра откроется в полноэкранном режиме.</p>
+      <p class="field-hint">${t('Без галочки игра откроется в полноэкранном режиме.', 'Leave unchecked to launch in fullscreen.')}</p>
     </div>
     <p class="field-error" data-form-error hidden></p>
     <footer class="modal-foot">
-      <button type="button" class="btn btn-quiet" data-close>Отмена</button>
-      <button type="submit" class="btn btn-primary" data-submit>${icon('plus', 15)} Создать инстанс</button>
+      <button type="button" class="btn btn-quiet" data-close>${t('Отмена', 'Cancel')}</button>
+      <button type="submit" class="btn btn-primary" data-submit>${icon('plus', 15)} ${t('Создать инстанс', 'Create instance')}</button>
     </footer>
   </form>`;
 }
@@ -539,7 +550,7 @@ export function updateMemoryReadout(ctx) {
   const root = ctx.modal?.el;
   if (!root) return;
   const readout = root.querySelector('[data-memory-readout]');
-  if (readout) readout.textContent = `${ctx.data.form.memoryMb} МБ`;
+  if (readout) readout.textContent = `${ctx.data.form.memoryMb} ${t('МБ', 'MB')}`;
 }
 
 export function fmtCount(n) {

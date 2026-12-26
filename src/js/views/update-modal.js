@@ -1,101 +1,273 @@
 import { icon } from '../icons.js';
+import { t, tp, isEn } from '../i18n.js';
 import { esc, normalizeError, fmtDate, fmtBytes } from '../ui.js';
 import { openModal } from '../modals.js';
 
-export const APP_DISPLAY_VERSION = '1.0.4';
+export const APP_DISPLAY_VERSION = '1.0.5';
 const DEFAULT_UPDATE_REPO = 'mikkya2123-ship-it/Helios-Releases';
 
 export const CHANGELOG = [
   {
-    version: '1.0.4',
-    tag: 'Текущая версия',
-    title: 'Серверы, проверка модов до входа, автоочистка и вкладка модов',
+    version: '1.0.5',
+    get tag() {
+      return t('Текущая версия', 'Current version');
+    },
+    get title() {
+      return t('Живые WebGL-шейдеры, английский язык, ускорение загрузок и отчёты об ошибках', 'Live WebGL shaders, English UI, faster downloads & error reporting');
+    },
     sections: [
       {
-        heading: 'Серверы и совместимость',
-        items: [
-          'Новый раздел «Серверы»: Aternos, exaroton, Pterodactyl, SFTP/папка и локальные серверы с живым пингом, консолью, двусторонней сверкой модов, экспортом архивов и хранением ключей через DPAPI.',
-          'Проверка модов до входа: читает список модов и точные версии прямо из пинга Forge (FML3/FML2/FML1) и предлагает исправить всё одной кнопкой ещё до запуска игры.',
-          'Единый авторазбор вылетов и киков: читает latest.log и debug.log, распознаёт отказ модов на стороне сервера, редирект динамического адреса Aternos и точные версии каналов.',
-          'При запуске под локальным профилем Helios один раз добавляет 29 проверенных серверов без лицензии (online-mode=false) прямо в servers.dat игры — без перезаписи ваших серверов, иконок и удалений.',
-        ],
+        get heading() {
+          return t('Оформление и шейдеры', 'Visuals & shaders');
+        },
+        get items() {
+          return [
+            t(
+              'Три живых WebGL-шейдера для экрана запуска: чёрная дыра в «Обсерватории», северное сияние в «Новом годе» и вращающийся 3D-остров с водопадом и светлячками в стиле Minecraft.',
+              'Three live WebGL launch shaders: a black hole in Observatory, an aurora borealis over snowy pines in New Year, and a rotating 3D voxel island with a waterfall and fireflies in Minecraft.'
+            ),
+            t(
+              'В настройках добавлен переключатель «Шейдер фона»: при отключении или без WebGL возвращается прежний ANSI-арт.',
+              'Added a “Launch background shader” toggle in Settings; turning it off or lacking WebGL falls back to the classic ANSI artwork.'
+            ),
+            t(
+              'В теме Minecraft убраны кривые обводки иконок, выровнены тени текста, добавлена виньетка на фон и дооформлены карточки серверов, скинов и модальных окон.',
+              'In the Minecraft theme, fixed crooked icon strokes, snapped text shadows to whole pixels, added a background vignette, and styled server, skin, and modal cards.'
+            ),
+          ];
+        },
       },
       {
-        heading: 'Моды и интерфейс',
-        items: [
-          'Умная очистка модов: находит битые архивы, дубликаты, моды от другого загрузчика и лишние библиотеки, безопасно переносит их в .helios/disabled_mods с возможностью отката.',
-          'Вкладка «Моды» в строке «Обзор | Моды | Миры и копии | Скриншоты» каждого инстанса: поиск, фильтры по типу, очистка и удаление любых установленных файлов (включая добавленные вручную .jar).',
-          'Единый скруглённый стиль панелей вкладок, исправленный статус оффлайн/онлайн Aternos и аккуратные правки для тем Minecraft и «Новый год».',
-        ],
+        get heading() {
+          return t('Язык, скорость и диагностика', 'Language, speed & diagnostics');
+        },
+        get items() {
+          return [
+            t(
+              'Добавлен английский язык интерфейса (RU / EN) с переключением в настройках без сброса прокрутки.',
+              'Added English UI localization (RU / EN) with a Settings switcher that preserves scroll position.'
+            ),
+            t(
+              'Ускорена подготовка и загрузка: единая очередь скачивания клиента, библиотек, ресурсов и Java, параллельное обновление модов, кэш списков загрузчиков на 15 минут, HTTP/2 и кэш уже проверенных файлов (SHA-1/SHA-512) для быстрых повторных запусков.',
+              'Faster preparation and downloads: unified queue for client, libraries, assets, and Java, parallel mod updates, 15-minute loader metadata caching, HTTP/2, and a persistent SHA-1/SHA-512 stat cache for quick repeat launches.'
+            ),
+            t(
+              'Обезличенные отчёты об ошибках и вылетах (без ника, UUID, токенов, IP, адресов серверов и имени пользователя Windows): в настройках можно посмотреть пример отправляемых данных или полностью отключить отправку.',
+              'Anonymized crash and error reports (no nickname, UUID, tokens, IP, server hostnames, or Windows username): Settings lets you inspect a sample payload or disable reporting completely.'
+            ),
+          ];
+        },
+      },
+    ],
+  },
+  {
+    version: '1.0.4',
+    get title() {
+      return t('Серверы, проверка модов до входа, автоочистка и вкладка модов', 'Servers, pre-join mod check, smart cleanup & Mods tab');
+    },
+    sections: [
+      {
+        get heading() {
+          return t('Серверы и совместимость', 'Servers & compatibility');
+        },
+        get items() {
+          return [
+            t(
+              'Новый раздел «Серверы»: Aternos, exaroton, Pterodactyl, SFTP/папка и локальные серверы с живым пингом, консолью, двусторонней сверкой модов, экспортом архивов и хранением ключей через DPAPI.',
+              'New Servers section: manage Aternos, exaroton, Pterodactyl, SFTP/folder, and local servers with live ping, console, two-way mod sync, archive export, and DPAPI key storage.'
+            ),
+            t(
+              'Проверка модов до входа: читает список модов и точные версии прямо из пинга Forge (FML3/FML2/FML1) и предлагает исправить всё одной кнопкой ещё до запуска игры.',
+              'Pre-join mod check: reads server mod lists and exact versions from Forge pings (FML3/FML2/FML1) and fixes mismatches in one click before launching.'
+            ),
+            t(
+              'Единый авторазбор вылетов и киков: читает latest.log и debug.log, распознаёт отказ модов на стороне сервера, редирект динамического адреса Aternos и точные версии каналов.',
+              'Unified crash and kick analyzer: reads latest.log and debug.log, detects server-side mod rejections, dynamic Aternos address redirects, and exact channel versions.'
+            ),
+            t(
+              'При запуске под локальным профилем Helios один раз добавляет 29 проверенных серверов без лицензии (online-mode=false) прямо в servers.dat игры — без перезаписи ваших серверов, иконок и удалений.',
+              'When launching with a local profile, Helios once seeds 29 verified offline-mode servers (online-mode=false) into servers.dat without overwriting your servers, icons, or deletions.'
+            ),
+          ];
+        },
+      },
+      {
+        get heading() {
+          return t('Моды и интерфейс', 'Mods & interface');
+        },
+        get items() {
+          return [
+            t(
+              'Умная очистка модов: находит битые архивы, дубликаты, моды от другого загрузчика и лишние библиотеки, безопасно переносит их в .helios/disabled_mods с возможностью отката.',
+              'Smart mod cleanup: finds broken archives, duplicates, wrong-loader mods, and unused libraries, safely moving them to .helios/disabled_mods so you can restore them anytime.'
+            ),
+            t(
+              'Вкладка «Моды» в строке «Обзор | Моды | Миры и копии | Скриншоты» каждого инстанса: поиск, фильтры по типу, очистка и удаление любых установленных файлов (включая добавленные вручную .jar).',
+              'Mods tab in each instance bar (Overview | Mods | Worlds & backups | Screenshots): search, type filters, cleanup, and removal of any installed file (including manually added .jar files).'
+            ),
+            t(
+              'Единый скруглённый стиль панелей вкладок, исправленный статус оффлайн/онлайн Aternos и аккуратные правки для тем Minecraft и «Новый год».',
+              'Unified rounded tab bars, fixed Aternos online/offline status detection, and visual refinements for the Minecraft and New Year themes.'
+            ),
+          ];
+        },
       },
     ],
   },
   {
     version: '1.0.3',
-    title: 'Расширенный разбор вылетов и автопочинка модов',
+    get title() {
+      return t('Расширенный разбор вылетов и автопочинка модов', 'Expanded crash analyzer & automatic mod repair');
+    },
     sections: [
       {
-        heading: 'Новое и исправленное',
-        items: [
-          'Анализ сразу объединяет свежие crash-reports, helios-*.log, latest.log и debug.log — ошибки больше не теряются между логами.',
-          'Находит все недостающие и устаревшие моды за раз (до 12) для Fabric, Quilt, Forge 1.7.10–1.20.4 и NeoForge, включая подмодули Fabric API, языковой провайдер kotlinforforge и блок предложений Fabric.',
-          'Пакетное исправление в окне вылета: кнопка «Исправить всё автоматически» по очереди ставит нужные моды, безопасно отключает битые файлы/дубликаты в .helios/disabled_mods и позволяет сразу перезапустить игру.',
-          'Сканирование папки mods/ на повреждённые JAR, моды от другого загрузчика и дубликаты Fabric/Quilt.',
-          'Точный подбор в SolsticeMods (не ставит случайный мод, если нет хорошего совпадения), автопереключение Quilt → Fabric при отсутствии сборки и безопасная замена старых неотслеживаемых дубликатов.',
-        ],
+        get heading() {
+          return t('Новое и исправленное', 'New & fixed');
+        },
+        get items() {
+          return [
+            t(
+              'Анализ сразу объединяет свежие crash-reports, helios-*.log, latest.log и debug.log — ошибки больше не теряются между логами.',
+              'Crash analysis now combines recent crash-reports, helios-*.log, latest.log, and debug.log so errors are no longer split across logs.'
+            ),
+            t(
+              'Находит все недостающие и устаревшие моды за раз (до 12) для Fabric, Quilt, Forge 1.7.10–1.20.4 и NeoForge, включая подмодули Fabric API, языковой провайдер kotlinforforge и блок предложений Fabric.',
+              'Detects all missing and outdated mods at once (up to 12) across Fabric, Quilt, Forge 1.7.10–1.20.4, and NeoForge, including Fabric API submodules, kotlinforforge, and Fabric suggestion blocks.'
+            ),
+            t(
+              'Пакетное исправление в окне вылета: кнопка «Исправить всё автоматически» по очереди ставит нужные моды, безопасно отключает битые файлы/дубликаты в .helios/disabled_mods и позволяет сразу перезапустить игру.',
+              'Batch repair in the crash dialog: "Fix all automatically" installs required mods, disables broken files and duplicates in .helios/disabled_mods, and lets you relaunch right away.'
+            ),
+            t(
+              'Сканирование папки mods/ на повреждённые JAR, моды от другого загрузчика и дубликаты Fabric/Quilt.',
+              'Scans mods/ for corrupted JAR files, wrong-loader mods, and Fabric/Quilt duplicates.'
+            ),
+            t(
+              'Точный подбор в SolsticeMods (не ставит случайный мод, если нет хорошего совпадения), автопереключение Quilt → Fabric при отсутствии сборки и безопасная замена старых неотслеживаемых дубликатов.',
+              'Stricter SolsticeMods matching (skips weak guesses), automatic Quilt → Fabric fallback when no build exists, and safe replacement of old untracked duplicates.'
+            ),
+          ];
+        },
       },
     ],
   },
   {
     version: '1.0.2',
-    title: 'Новая минималистичная иконка приложения',
+    get title() {
+      return t('Новая минималистичная иконка приложения', 'New minimalist app icon');
+    },
     sections: [
       {
-        heading: 'Обновлено',
-        items: [
-          'Новая векторная иконка Helios — изометрический куб с затмением — во всех размерах для Windows (панель задач, окно, ярлык и установщик).',
-        ],
+        get heading() {
+          return t('Обновлено', 'Updated');
+        },
+        get items() {
+          return [
+            t(
+              'Новая векторная иконка Helios — изометрический куб с затмением — во всех размерах для Windows (панель задач, окно, ярлык и установщик).',
+              'New vector Helios icon — an isometric eclipsed cube — across all Windows sizes (taskbar, window, shortcut, and installer).'
+            ),
+          ];
+        },
       },
     ],
   },
   {
     version: '1.0.1',
-    title: 'Исправления Forge 1.12.2, зависимостей и автопочинки',
+    get title() {
+      return t('Исправления Forge 1.12.2, зависимостей и автопочинки', 'Forge 1.12.2, dependency & auto-repair fixes');
+    },
     sections: [
       {
-        heading: 'Исправления',
-        items: [
-          'Предзагрузка библиотек Forge/NeoForge до запуска установщика — Forge 1.12.2 больше не падает по таймауту TLS на Java 8.',
-          'Исправлен запуск старых версий Minecraft (≤ 1.12.2): добавлен отсутствовавший -cp ${classpath} для launchwrapper.',
-          'Установка модов, пресетов и автопочинка теперь рекурсивно доустанавливают все обязательные зависимости.',
-          'Разбор вылетов определяет отсутствие главного класса и популярные библиотеки (MixinBooter, Fabric API, Cloth Config, Architectury API, GeckoLib, Curios, Fabric Language Kotlin) с кнопкой автоматической установки.',
-          'Убран остаточный фокус на кнопке сворачивания окна.',
-        ],
+        get heading() {
+          return t('Исправления', 'Fixes');
+        },
+        get items() {
+          return [
+            t(
+              'Предзагрузка библиотек Forge/NeoForge до запуска установщика — Forge 1.12.2 больше не падает по таймауту TLS на Java 8.',
+              'Pre-downloads Forge/NeoForge libraries before running the installer, fixing Forge 1.12.2 TLS timeouts on Java 8.'
+            ),
+            t(
+              'Исправлен запуск старых версий Minecraft (≤ 1.12.2): добавлен отсутствовавший -cp ${classpath} для launchwrapper.',
+              'Fixed launching legacy Minecraft versions (≤ 1.12.2) by adding the missing -cp ${classpath} argument for launchwrapper.'
+            ),
+            t(
+              'Установка модов, пресетов и автопочинка теперь рекурсивно доустанавливают все обязательные зависимости.',
+              'Mod installs, presets, and auto-repair now recursively install all required dependencies.'
+            ),
+            t(
+              'Разбор вылетов определяет отсутствие главного класса и популярные библиотеки (MixinBooter, Fabric API, Cloth Config, Architectury API, GeckoLib, Curios, Fabric Language Kotlin) с кнопкой автоматической установки.',
+              'Crash analysis detects missing main classes and popular libraries (MixinBooter, Fabric API, Cloth Config, Architectury API, GeckoLib, Curios, Fabric Language Kotlin) with one-click install.'
+            ),
+            t(
+              'Убран остаточный фокус на кнопке сворачивания окна.',
+              'Removed lingering focus outline on the window minimize button.'
+            ),
+          ];
+        },
       },
     ],
   },
   {
     version: '1.0',
-    title: 'Крупный релиз Helios',
+    get title() {
+      return t('Крупный релиз Helios', 'Major Helios release');
+    },
     sections: [
       {
-        heading: 'Новое',
-        items: [
-          'Автоматическая проверка и установка обновлений прямо внутри лаунчера (из Helios-Releases).',
-          'Умный разбор вылетов Minecraft простым русским языком с кнопками быстрого исправления.',
-          'Обновление всех модов в 1 клик с автоматической точкой отката и автокопией миров.',
-          'Вкладки «Миры и копии» и «Скриншоты» в карточке каждого инстанса, запуск прямо в мир (Quick Play) и копирование скринов в буфер обмена.',
-          'Избранные серверы на главном экране с живым пингом, онлайном и быстрым входом.',
-          'Умный подбор оперативной памяти под ваш ПК, пресеты модов при создании сборки и свой скин под каждый инстанс.',
-          'Экспорт и импорт сборок в формате .mrpack одним файлом и расширенная статистика времени в игре.',
-        ],
+        get heading() {
+          return t('Новое', 'New');
+        },
+        get items() {
+          return [
+            t(
+              'Автоматическая проверка и установка обновлений прямо внутри лаунчера (из Helios-Releases).',
+              'Automatic in-app update checks and installation from Helios-Releases.'
+            ),
+            t(
+              'Умный разбор вылетов Minecraft простым русским языком с кнопками быстрого исправления.',
+              'Plain-language Minecraft crash analyzer with quick-fix buttons.'
+            ),
+            t(
+              'Обновление всех модов в 1 клик с автоматической точкой отката и автокопией миров.',
+              'One-click update for all mods with an automatic rollback point and world backup.'
+            ),
+            t(
+              'Вкладки «Миры и копии» и «Скриншоты» в карточке каждого инстанса, запуск прямо в мир (Quick Play) и копирование скринов в буфер обмена.',
+              'Worlds & backups and Screenshots tabs on every instance, Quick Play directly into a world, and one-click screenshot copying.'
+            ),
+            t(
+              'Избранные серверы на главном экране с живым пингом, онлайном и быстрым входом.',
+              'Favorite servers on the Play screen with live ping, player count, and instant join.'
+            ),
+            t(
+              'Умный подбор оперативной памяти под ваш ПК, пресеты модов при создании сборки и свой скин под каждый инстанс.',
+              'Smart RAM recommendations based on your PC, starter mod presets, and per-instance skins.'
+            ),
+            t(
+              'Экспорт и импорт сборок в формате .mrpack одним файлом и расширенная статистика времени в игре.',
+              'Single-file .mrpack instance export/import and expanded playtime stats.'
+            ),
+          ];
+        },
       },
       {
-        heading: 'База лаунчера',
-        items: [
-          'Сворачиваемое боковое меню, каталог скинов с 3D-просмотром, тема «Новый год» с ANSI-ёлкой и гирляндой.',
-          'Кастомная полоса прокрутки, обновлённый ползунок памяти и подсказки для локального профиля.',
-        ],
+        get heading() {
+          return t('База лаунчера', 'Core launcher');
+        },
+        get items() {
+          return [
+            t(
+              'Сворачиваемое боковое меню, каталог скинов с 3D-просмотром, тема «Новый год» с ANSI-ёлкой и гирляндой.',
+              'Collapsible sidebar, skin catalog with 3D preview, and the New Year theme with an ANSI tree and garland.'
+            ),
+            t(
+              'Кастомная полоса прокрутки, обновлённый ползунок памяти и подсказки для локального профиля.',
+              'Custom scrollbar, refined memory slider, and local profile tips.'
+            ),
+          ];
+        },
       },
     ],
   },
@@ -138,28 +310,28 @@ export function openChangelogModal(ctx) {
     },
     html: `<header class="modal-head">
         <div>
-          <h2 id="changelog-title" class="modal-title changelog-modal-title">Что нового в Helios <span class="changelog-modal-ver">${esc(APP_DISPLAY_VERSION)}</span></h2>
-          <p class="modal-sub">Список изменений и установка свежих версий прямо внутри Helios.</p>
+          <h2 id="changelog-title" class="modal-title changelog-modal-title">${t('Что нового в Helios', "What's new in Helios")} <span class="changelog-modal-ver">${esc(APP_DISPLAY_VERSION)}</span></h2>
+          <p class="modal-sub">${t('Список изменений и установка свежих версий прямо внутри Helios.', 'Release notes and in-app updates for Helios.')}</p>
         </div>
-        <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+        <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
       <div class="modal-body changelog-body">
         <div class="update-box" data-update-box hidden></div>
         ${releasesHtml}
         <details class="update-repo-details" style="margin-top:14px">
-          <summary>${icon('sliders', 13)} Другой источник обновлений (сейчас: ${esc(activeRepo)})</summary>
+          <summary>${icon('sliders', 13)} ${t(`Другой источник обновлений (сейчас: ${esc(activeRepo)})`, `Custom update source (current: ${esc(activeRepo)})`)}</summary>
           <div class="update-repo-row">
             <input class="input" id="upd-repo-input" placeholder="${esc(DEFAULT_UPDATE_REPO)}" value="${esc(customRepo)}" spellcheck="false" autocomplete="off">
-            <button type="button" class="btn btn-ghost btn-sm" data-save-repo>${icon('check', 14)} Сохранить</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-save-repo>${icon('check', 14)} ${t('Сохранить', 'Save')}</button>
           </div>
-          <p class="field-hint">Оставьте поле пустым, чтобы использовать официальный репозиторий релизов <code>${esc(DEFAULT_UPDATE_REPO)}</code>.</p>
+          <p class="field-hint">${t('Оставьте поле пустым, чтобы использовать официальный репозиторий релизов', 'Leave blank to use the official release repository')} <code>${esc(DEFAULT_UPDATE_REPO)}</code>.</p>
         </details>
       </div>
       <footer class="modal-foot changelog-foot">
-        <span class="changelog-status muted" data-update-status>Источник: ${esc(activeRepo)}</span>
+        <span class="changelog-status muted" data-update-status>${t(`Источник: ${esc(activeRepo)}`, `Source: ${esc(activeRepo)}`)}</span>
         <div class="changelog-foot-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-check-updates>${icon('refresh', 14)} Проверить обновления</button>
-          <button type="button" class="btn btn-primary btn-sm" data-close>Готово</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-check-updates>${icon('refresh', 14)} ${t('Проверить обновления', 'Check for updates')}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-close>${t('Готово', 'Done')}</button>
         </div>
       </footer>`,
   });
@@ -177,32 +349,32 @@ export function openChangelogModal(ctx) {
       box.className = 'update-box is-new';
       box.innerHTML = `${icon('sparkles', 17)}
         <div class="update-box-body">
-          <strong>Доступна версия ${esc(res.latestVersion)}${res.releaseName ? ` · ${esc(res.releaseName)}` : ''}</strong>
-          <p class="muted">Текущая: ${esc(res.currentVersion)}${res.publishedAt ? ` · ${esc(fmtDate(res.publishedAt))}` : ''}${res.assetSize ? ` · ${esc(fmtBytes(res.assetSize))}` : ''}</p>
+          <strong>${t(`Доступна версия ${esc(res.latestVersion)}`, `Version ${esc(res.latestVersion)} available`)}${res.releaseName ? ` · ${esc(res.releaseName)}` : ''}</strong>
+          <p class="muted">${t(`Текущая: ${esc(res.currentVersion)}`, `Current: ${esc(res.currentVersion)}`)}${res.publishedAt ? ` · ${esc(fmtDate(res.publishedAt))}` : ''}${res.assetSize ? ` · ${esc(fmtBytes(res.assetSize))}` : ''}</p>
           ${res.releaseNotes ? `<pre class="update-notes">${esc(res.releaseNotes)}</pre>` : ''}
           <div class="update-progress" data-upd-prog hidden>
             <div class="task-bar"><i data-upd-fill style="width:0%"></i></div>
-            <span class="muted" data-upd-label>Подготовка…</span>
+            <span class="muted" data-upd-label>${t('Подготовка…', 'Preparing…')}</span>
           </div>
           <div class="update-box-actions">
-            ${canInstallInApp ? `<button type="button" class="btn btn-primary btn-sm" data-install-update>${icon('download', 14)} Скачать и установить</button>` : ''}
-            ${res.htmlUrl ? `<button type="button" class="btn btn-ghost btn-sm" data-open-release="${esc(res.htmlUrl)}">${icon('external', 14)} Страница релиза</button>` : ''}
+            ${canInstallInApp ? `<button type="button" class="btn btn-primary btn-sm" data-install-update>${icon('download', 14)} ${t('Скачать и установить', 'Download & install')}</button>` : ''}
+            ${res.htmlUrl ? `<button type="button" class="btn btn-ghost btn-sm" data-open-release="${esc(res.htmlUrl)}">${icon('external', 14)} ${t('Страница релиза', 'Release page')}</button>` : ''}
           </div>
         </div>`;
-      statusEl.textContent = `Найдено обновление: ${res.latestVersion}`;
+      statusEl.textContent = t(`Найдено обновление: ${res.latestVersion}`, `Update available: ${res.latestVersion}`);
       return;
     }
     box.className = 'update-box is-ok';
-    box.innerHTML = `${icon('check', 17)}<div><strong>У вас актуальная версия (${esc(res.currentVersion)}).</strong> Последний релиз в <code>${esc(res.repo)}</code>: ${esc(res.latestVersion || res.currentVersion)}.</div>`;
-    statusEl.textContent = 'Обновлений нет';
+    box.innerHTML = `${icon('check', 17)}<div>${t(`<strong>У вас актуальная версия (${esc(res.currentVersion)}).</strong> Последний релиз в <code>${esc(res.repo)}</code>: ${esc(res.latestVersion || res.currentVersion)}.`, `<strong>You're up to date (${esc(res.currentVersion)}).</strong> Latest release in <code>${esc(res.repo)}</code>: ${esc(res.latestVersion || res.currentVersion)}.`)}</div>`;
+    statusEl.textContent = t('Обновлений нет', 'Up to date');
   };
 
   const runCheck = async (btn, silentError = false) => {
     if (updating) return;
     const orig = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = `${icon('refresh', 14, 'spin')} Проверяем…`;
-    statusEl.textContent = 'Проверяем релизы…';
+    btn.innerHTML = `${icon('refresh', 14, 'spin')} ${t('Проверяем…', 'Checking…')}`;
+    statusEl.textContent = t('Проверяем релизы…', 'Checking releases…');
     try {
       const res = await ctx.api.invoke('check_updates');
       if (!el.isConnected) return;
@@ -213,13 +385,13 @@ export function openChangelogModal(ctx) {
       if (!silentError) {
         box.hidden = false;
         box.className = 'update-box is-error';
-        box.innerHTML = `${icon('alert', 17)}<div><strong>Не удалось проверить обновления.</strong> ${esc(msg)}</div>`;
+        box.innerHTML = `${icon('alert', 17)}<div><strong>${t('Не удалось проверить обновления.', 'Could not check for updates.')}</strong> ${esc(msg)}</div>`;
       } else {
         box.hidden = false;
         box.className = 'update-box is-info';
         box.innerHTML = `${icon('info', 17)}<div>${esc(msg)}</div>`;
       }
-      statusEl.textContent = 'Релизов пока нет';
+      statusEl.textContent = t('Релизов пока нет', 'No releases yet');
     } finally {
       if (btn.isConnected) {
         btn.disabled = false;
@@ -239,8 +411,8 @@ export function openChangelogModal(ctx) {
     const fillEl = el.querySelector('[data-upd-fill]');
     const labelEl = el.querySelector('[data-upd-label]');
     if (progWrap) progWrap.hidden = false;
-    btn.innerHTML = `${icon('refresh', 14, 'spin')} Скачиваем…`;
-    statusEl.textContent = 'Загрузка обновления…';
+    btn.innerHTML = `${icon('refresh', 14, 'spin')} ${t('Скачиваем…', 'Downloading…')}`;
+    statusEl.textContent = t('Загрузка обновления…', 'Downloading update…');
 
     try {
       unlistenProgress = await ctx.api.listen('download-progress', (ev) => {
@@ -249,22 +421,22 @@ export function openChangelogModal(ctx) {
         if (fillEl) fillEl.style.width = `${pct}%`;
         if (labelEl) {
           labelEl.textContent = ev.total > 0
-            ? `${ev.label || 'Скачиваем…'} (${fmtBytes(ev.current || 0)} из ${fmtBytes(ev.total)})`
-            : ev.label || 'Скачиваем…';
+            ? `${ev.label || t('Скачиваем…', 'Downloading…')} (${t(`${fmtBytes(ev.current || 0)} из ${fmtBytes(ev.total)}`, `${fmtBytes(ev.current || 0)} of ${fmtBytes(ev.total)}`)})`
+            : ev.label || t('Скачиваем…', 'Downloading…');
         }
       });
       await ctx.api.invoke('download_and_run_update', { taskId });
-      ctx.toast('Запускаем установщик обновления… Helios закроется.', 'success', 5000);
-      statusEl.textContent = 'Запускаем установщик…';
+      ctx.toast(t('Запускаем установщик обновления… Helios закроется.', 'Launching update installer… Helios will close.'), 'success', 5000);
+      statusEl.textContent = t('Запускаем установщик…', 'Launching installer…');
     } catch (error) {
       updating = false;
       modal.setLocked?.(false);
       if (checkBtnEl) checkBtnEl.disabled = false;
       btn.disabled = false;
-      btn.innerHTML = `${icon('download', 14)} Повторить загрузку`;
+      btn.innerHTML = `${icon('download', 14)} ${t('Повторить загрузку', 'Retry download')}`;
       const msg = normalizeError(error);
       if (labelEl) labelEl.textContent = msg;
-      statusEl.textContent = 'Ошибка загрузки';
+      statusEl.textContent = t('Ошибка загрузки', 'Download failed');
       ctx.toast(msg, 'error', 7000);
     } finally {
       try {
@@ -283,8 +455,8 @@ export function openChangelogModal(ctx) {
         ctx.applyBootstrap(data);
         const saved = data.settings.updateRepo;
         repoInput.value = saved;
-        statusEl.textContent = `Источник: ${saved || DEFAULT_UPDATE_REPO}`;
-        ctx.toast(saved ? 'Источник обновлений сохранён.' : 'Восстановлен официальный Helios-Releases.', 'success', 2600);
+        statusEl.textContent = t(`Источник: ${saved || DEFAULT_UPDATE_REPO}`, `Source: ${saved || DEFAULT_UPDATE_REPO}`);
+        ctx.toast(saved ? t('Источник обновлений сохранён.', 'Update source saved.') : t('Восстановлен официальный Helios-Releases.', 'Restored official Helios-Releases.'), 'success', 2600);
       } catch (error) {
         ctx.toast(normalizeError(error), 'error');
       } finally {

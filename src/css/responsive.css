@@ -7,7 +7,8 @@
   .app-shell.rail-expanded {
     grid-template-columns: 212px minmax(0, 1fr);
   }
-  .launch-grid {
+  .launch-grid,
+  .launch-grid:has(.black-hole-stage.is-shader) {
     gap: 20px;
     grid-template-columns: minmax(0, 1.02fr) minmax(320px, 0.98fr);
   }
@@ -59,7 +60,8 @@
 }
 
 @media (max-width: 980px) {
-  .launch-grid {
+  .launch-grid,
+  .launch-grid:has(.black-hole-stage.is-shader) {
     grid-template-columns: minmax(0, 1fr);
   }
   .hole-col {
@@ -68,6 +70,15 @@
   .black-hole-stage {
     min-height: 300px;
     margin: 0 0 6px;
+  }
+  .black-hole-stage.is-shader .bh-shader-host,
+  .black-hole-stage.is-shader.is-compact .bh-shader-host {
+    width: 100%;
+    max-width: 680px;
+    margin-block: 0;
+  }
+  .black-hole-stage.is-shader .stage-caption {
+    margin-top: -4px;
   }
   .ansi-stack {
     font-size: clamp(5.6px, 1.2vw, 11px);

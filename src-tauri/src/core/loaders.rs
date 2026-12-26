@@ -6,6 +6,46 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+const LOADER_CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+
+async fn cached_get_text(paths: &Paths, cache_name: &str, url: &str) -> AppResult<String> {
+    let file = paths.cache_dir().join(cache_name);
+    let fresh = std::fs::metadata(&file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| SystemTime::now().duration_since(t).ok())
+        .map(|age| age < LOADER_CACHE_TTL)
+        .unwrap_or(false);
+    if fresh {
+        if let Ok(text) = tokio::fs::read_to_string(&file).await {
+            if !text.is_empty() {
+                return Ok(text);
+            }
+        }
+    }
+    match get_text(url).await {
+        Ok(text) => {
+            let _ = atomic_write_bytes(&file, text.as_bytes());
+            Ok(text)
+        }
+        Err(err) => {
+            if let Ok(text) = tokio::fs::read_to_string(&file).await {
+                if !text.is_empty() {
+                    return Ok(text);
+                }
+            }
+            Err(err)
+        }
+    }
+}
+
+async fn cached_loader_list(paths: &Paths, cache_name: &str, url: &str) -> AppResult<Value> {
+    let text = cached_get_text(paths, cache_name, url).await?;
+    serde_json::from_str::<Value>(&text)
+        .map_err(|e| AppError::msg(format!("Некорректный JSON кэша загрузчиков: {e}")))
+}
 
 pub const FABRIC_META: &str = "https://meta.fabricmc.net/v2";
 pub const QUILT_META: &str = "https://meta.quiltmc.org/v3";
@@ -45,11 +85,24 @@ fn sort_loader_versions(list: &mut Vec<LoaderVersion>) {
     list.retain(|v| seen.insert(v.version.clone()));
 }
 
+pub async fn fabric_versions_cached(paths: &Paths, mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
+    let url = format!("{FABRIC_META}/versions/loader/{mc_version}");
+    let cache = format!("loader_fabric_{}.json", safe_id(mc_version).unwrap_or_else(|_| "unknown".into()));
+    let data: Value = cached_loader_list(paths, &cache, &url).await.map_err(|e| {
+        AppError::msg(format!("Fabric не отдал список загрузчиков для {mc_version}: {e}"))
+    })?;
+    parse_fabric_versions(&data)
+}
+
 pub async fn fabric_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
     let url = format!("{FABRIC_META}/versions/loader/{mc_version}");
     let data: Value = get_json(&url).await.map_err(|e| {
         AppError::msg(format!("Fabric не отдал список загрузчиков для {mc_version}: {e}"))
     })?;
+    parse_fabric_versions(&data)
+}
+
+fn parse_fabric_versions(data: &Value) -> AppResult<Vec<LoaderVersion>> {
     let mut result = Vec::new();
     if let Some(arr) = data.as_array() {
         for item in arr {
@@ -73,11 +126,24 @@ pub async fn fabric_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>> 
     Ok(result)
 }
 
+pub async fn quilt_versions_cached(paths: &Paths, mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
+    let url = format!("{QUILT_META}/versions/loader/{mc_version}");
+    let cache = format!("loader_quilt_{}.json", safe_id(mc_version).unwrap_or_else(|_| "unknown".into()));
+    let data: Value = cached_loader_list(paths, &cache, &url).await.map_err(|e| {
+        AppError::msg(format!("Quilt не отдал список загрузчиков для {mc_version}: {e}"))
+    })?;
+    parse_quilt_versions(&data)
+}
+
 pub async fn quilt_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
     let url = format!("{QUILT_META}/versions/loader/{mc_version}");
     let data: Value = get_json(&url).await.map_err(|e| {
         AppError::msg(format!("Quilt не отдал список загрузчиков для {mc_version}: {e}"))
     })?;
+    parse_quilt_versions(&data)
+}
+
+fn parse_quilt_versions(data: &Value) -> AppResult<Vec<LoaderVersion>> {
     let mut result = Vec::new();
     if let Some(arr) = data.as_array() {
         for item in arr {
@@ -98,8 +164,13 @@ pub async fn quilt_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
     Ok(result)
 }
 
-async fn forge_xml_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
-    let xml = get_text(&format!("{FORGE_MAVEN}/net/minecraftforge/forge/maven-metadata.xml")).await?;
+async fn forge_xml_versions(paths: &Paths, mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
+    let xml = cached_get_text(
+        paths,
+        "loader_forge_maven_metadata.xml",
+        &format!("{FORGE_MAVEN}/net/minecraftforge/forge/maven-metadata.xml"),
+    )
+    .await?;
     let prefix = format!("{mc_version}-");
     let mut result = Vec::new();
     for full in extract_xml_values(&xml, "version") {
@@ -116,10 +187,15 @@ async fn forge_xml_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
     Ok(result)
 }
 
-async fn neoforge_xml_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
+async fn neoforge_xml_versions(paths: &Paths, mc_version: &str) -> AppResult<Vec<LoaderVersion>> {
     // NeoForge for 1.20.1 lives under net.neoforged:forge with versions like 1.20.1-47.1.106.
     if mc_version == "1.20.1" {
-        let xml = get_text(&format!("{NEOFORGE_MAVEN}/net/neoforged/forge/maven-metadata.xml")).await?;
+        let xml = cached_get_text(
+            paths,
+            "loader_neoforge_1201_metadata.xml",
+            &format!("{NEOFORGE_MAVEN}/net/neoforged/forge/maven-metadata.xml"),
+        )
+        .await?;
         let mut result = Vec::new();
         for full in extract_xml_values(&xml, "version") {
             if full.starts_with("1.20.1-") {
@@ -142,7 +218,12 @@ async fn neoforge_xml_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>
         format!("{mc_version}.")
     };
 
-    let xml = get_text(&format!("{NEOFORGE_MAVEN}/net/neoforged/neoforge/maven-metadata.xml")).await?;
+    let xml = cached_get_text(
+        paths,
+        "loader_neoforge_metadata.xml",
+        &format!("{NEOFORGE_MAVEN}/net/neoforged/neoforge/maven-metadata.xml"),
+    )
+    .await?;
     let mut result = Vec::new();
     for version in extract_xml_values(&xml, "version") {
         if version.starts_with(&prefix) {
@@ -157,16 +238,16 @@ async fn neoforge_xml_versions(mc_version: &str) -> AppResult<Vec<LoaderVersion>
 }
 
 pub async fn get_loader_versions(
-    _paths: &Paths,
+    paths: &Paths,
     mc_version: &str,
     loader: &str,
 ) -> AppResult<Vec<LoaderVersion>> {
     match loader {
         "vanilla" => Ok(Vec::new()),
-        "fabric" => fabric_versions(mc_version).await,
-        "quilt" => quilt_versions(mc_version).await,
-        "forge" => forge_xml_versions(mc_version).await,
-        "neoforge" => neoforge_xml_versions(mc_version).await,
+        "fabric" => fabric_versions_cached(paths, mc_version).await,
+        "quilt" => quilt_versions_cached(paths, mc_version).await,
+        "forge" => forge_xml_versions(paths, mc_version).await,
+        "neoforge" => neoforge_xml_versions(paths, mc_version).await,
         other => Err(AppError::msg(format!("Неизвестный загрузчик: {other}"))),
     }
 }

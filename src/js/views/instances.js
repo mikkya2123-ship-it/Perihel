@@ -1,11 +1,13 @@
 import { openCleanupModal } from './cleanup-modal.js';
 import { icon, instanceArt, loaderGlyph } from '../icons.js';
+import { t, tp, isEn } from '../i18n.js';
 import {
   esc,
   fmtPlaytime,
   fmtRelative,
   fmtDate,
   loaderLabel,
+  normalizeError,
 } from '../ui.js';
 import { openEditInstanceModal } from './edit-instance.js';
 import {
@@ -17,7 +19,6 @@ import {
   openScreenshotLightbox,
   copySeedText,
 } from './instance-extras.js';
-import { normalizeError, plural } from '../ui.js';
 
 export function createInstancesView(ctx) {
   let rootEl = null;
@@ -39,10 +40,10 @@ export function createInstancesView(ctx) {
     const totalLaunches = instances.reduce((acc, i) => acc + (Number(i.launchCount) || 0), 0);
     const fav = [...instances].sort((a, b) => (Number(b.playtimeSecs) || 0) - (Number(a.playtimeSecs) || 0))[0];
     return `<div class="stats-strip reveal" style="--i:1">
-      <div class="stat-pill"><span class="stat-k">Всего в игре</span><strong class="stat-v">${esc(fmtPlaytime(totalSecs) === '-' ? '0 мин' : fmtPlaytime(totalSecs))}</strong></div>
-      <div class="stat-pill"><span class="stat-k">Запусков</span><strong class="stat-v">${totalLaunches}</strong></div>
-      <div class="stat-pill"><span class="stat-k">Сборок</span><strong class="stat-v">${instances.length}</strong></div>
-      ${fav && fav.playtimeSecs > 0 ? `<div class="stat-pill"><span class="stat-k">Любимая</span><strong class="stat-v">${esc(fav.name)}</strong></div>` : ''}
+      <div class="stat-pill"><span class="stat-k">${t('Всего в игре', 'Total playtime')}</span><strong class="stat-v">${esc(fmtPlaytime(totalSecs) === '-' ? t('0 мин', '0 min') : fmtPlaytime(totalSecs))}</strong></div>
+      <div class="stat-pill"><span class="stat-k">${t('Запусков', 'Launches')}</span><strong class="stat-v">${totalLaunches}</strong></div>
+      <div class="stat-pill"><span class="stat-k">${t('Сборок', 'Instances')}</span><strong class="stat-v">${instances.length}</strong></div>
+      ${fav && fav.playtimeSecs > 0 ? `<div class="stat-pill"><span class="stat-k">${t('Любимая', 'Most played')}</span><strong class="stat-v">${esc(fav.name)}</strong></div>` : ''}
     </div>`;
   }
 
@@ -57,29 +58,29 @@ export function createInstancesView(ctx) {
     return `<div class="view view-narrow">
       <header class="view-head reveal" style="--i:0">
         <div>
-          <h1>Инстансы</h1>
-          <p>Каждая сборка хранит свои моды, миры, ресурспаки и настройки отдельно. Общие библиотеки, ресурсы и Java кэшируются один раз на весь Helios.</p>
+          <h1>${t('Инстансы', 'Instances')}</h1>
+          <p>${t('Каждая сборка хранит свои моды, миры, ресурспаки и настройки отдельно. Общие библиотеки, ресурсы и Java кэшируются один раз на весь Helios.', 'Each instance keeps its own mods, worlds, resource packs, and settings. Shared libraries, assets, and Java are cached once across Helios.')}</p>
         </div>
         <div class="view-head-actions">
-          <button type="button" class="btn btn-ghost" data-import-mrpack>${icon('archive', 16)} Импорт .mrpack</button>
-          <button type="button" class="btn btn-primary" data-new-instance>${icon('plus', 16)} Новый инстанс</button>
+          <button type="button" class="btn btn-ghost" data-import-mrpack>${icon('archive', 16)} ${t('Импорт .mrpack', 'Import .mrpack')}</button>
+          <button type="button" class="btn btn-primary" data-new-instance>${icon('plus', 16)} ${t('Новый инстанс', 'New instance')}</button>
         </div>
       </header>
       ${statsStripHtml(instances)}
       ${
         instances.length
           ? `<div class="instances-layout reveal" style="--i:1">
-              <div class="instance-list" role="listbox" aria-label="Инстансы">
+              <div class="instance-list" role="listbox" aria-label="${t('Инстансы', 'Instances')}">
                 ${instances.map((inst) => rowHtml(inst, sel?.id)).join('')}
               </div>
               <div class="detail-panel" id="instance-detail">${sel ? detailHtml(sel) : ''}</div>
             </div>`
           : `<div class="empty-state reveal" style="--i:1">
-              <h2>Пока ни одного инстанса</h2>
-              <p>Создайте первый: выберите версию Minecraft и загрузчик. Helios сам скачает официальные файлы при первом запуске.</p>
+              <h2>${t('Пока ни одного инстанса', 'No instances yet')}</h2>
+              <p>${t('Создайте первый: выберите версию Minecraft и загрузчик. Helios сам скачает официальные файлы при первом запуске.', 'Create your first one: pick a Minecraft version and loader. Helios will download the official files on first launch.')}</p>
               <div class="empty-actions">
-                <button type="button" class="btn btn-primary" data-new-instance>${icon('plus', 16)} Создать инстанс</button>
-                <button type="button" class="btn btn-ghost" data-go-versions>${icon('stack', 16)} Посмотреть все версии</button>
+                <button type="button" class="btn btn-primary" data-new-instance>${icon('plus', 16)} ${t('Создать инстанс', 'Create instance')}</button>
+                <button type="button" class="btn btn-ghost" data-go-versions>${icon('stack', 16)} ${t('Посмотреть все версии', 'Browse all versions')}</button>
               </div>
             </div>`
       }
@@ -94,7 +95,7 @@ export function createInstancesView(ctx) {
         <span class="ir-name">${esc(inst.name)}</span>
         <span class="ir-meta"><span>${loaderGlyph(inst.loader, 13)}</span><span>${esc(loaderLabel(inst.loader))}${inst.loaderVersion ? ` ${esc(inst.loaderVersion)}` : ''} · ${esc(inst.versionId)}</span></span>
       </span>
-      ${live ? '<span class="ir-live" title="Игра запущена"></span>' : ''}
+      ${live ? `<span class="ir-live" title="${t('Игра запущена', 'Game is running')}"></span>` : ''}
       <span class="ir-chevron">${icon('chevronRight', 15)}</span>
     </button>`;
   }
@@ -110,26 +111,26 @@ export function createInstancesView(ctx) {
           <div class="instance-badges" style="margin-bottom:0">
             <span class="badge badge-line">${icon('stack', 14)} Minecraft ${esc(inst.versionId)}</span>
             <span class="badge">${loaderGlyph(inst.loader, 14)} ${esc(loaderLabel(inst.loader))}${inst.loaderVersion ? ` ${esc(inst.loaderVersion)}` : ''}</span>
-            ${inst.optimizeJvm ? `<span class="badge">${icon('cpu', 14)} JVM-оптимизация</span>` : ''}
-            ${live ? `<span class="badge badge-ok">${icon('play', 11)} запущен</span>` : ''}
+            ${inst.optimizeJvm ? `<span class="badge">${icon('cpu', 14)} ${t('JVM-оптимизация', 'JVM tuning')}</span>` : ''}
+            ${live ? `<span class="badge badge-ok">${icon('play', 11)} ${t('запущен', 'running')}</span>` : ''}
           </div>
         </div>
       </div>
       <div class="detail-actions">
         ${live
-          ? `<button type="button" class="btn btn-ghost stop-btn" data-stop="${esc(inst.id)}">${icon('stop', 15)} Остановить игру</button>
-             <button type="button" class="btn btn-ghost" data-go-launch="${esc(inst.id)}">${icon('log', 15)} Логи и статус</button>`
+          ? `<button type="button" class="btn btn-ghost stop-btn" data-stop="${esc(inst.id)}">${icon('stop', 15)} ${t('Остановить игру', 'Stop game')}</button>
+             <button type="button" class="btn btn-ghost" data-go-launch="${esc(inst.id)}">${icon('log', 15)} ${t('Логи и статус', 'Logs & status')}</button>`
           : isActive
-            ? `<button type="button" class="btn btn-primary" data-play="${esc(inst.id)}">${icon('play', 15)} Играть</button>`
-            : `<button type="button" class="btn btn-ghost" data-activate-launch="${esc(inst.id)}">${icon('play', 15)} Сделать активным и играть</button>`}
-        <button type="button" class="btn btn-ghost" data-edit-instance="${esc(inst.id)}">${icon('edit', 15)} Настроить</button>
-        <button type="button" class="btn btn-ghost" data-open-mods="${esc(inst.id)}">${icon('prism', 15)} Моды</button>
+            ? `<button type="button" class="btn btn-primary" data-play="${esc(inst.id)}">${icon('play', 15)} ${t('Играть', 'Play')}</button>`
+            : `<button type="button" class="btn btn-ghost" data-activate-launch="${esc(inst.id)}">${icon('play', 15)} ${t('Сделать активным и играть', 'Set active & play')}</button>`}
+        <button type="button" class="btn btn-ghost" data-edit-instance="${esc(inst.id)}">${icon('edit', 15)} ${t('Настроить', 'Configure')}</button>
+        <button type="button" class="btn btn-ghost" data-open-mods="${esc(inst.id)}">${icon('prism', 15)} ${t('Моды', 'Mods')}</button>
       </div>
-      <div class="detail-tabs subtabs" role="tablist" aria-label="Разделы инстанса">
-        <button type="button" class="subtab${activeTab() === 'overview' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'overview'}" data-inst-tab="overview">Обзор</button>
-        <button type="button" class="subtab${activeTab() === 'mods' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'mods'}" data-inst-tab="mods">Моды${Array.isArray(mods) && mods.length ? ` <span class="count">${mods.length}</span>` : ''}</button>
-        <button type="button" class="subtab${activeTab() === 'worlds' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'worlds'}" data-inst-tab="worlds">Миры и копии</button>
-        <button type="button" class="subtab${activeTab() === 'screenshots' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'screenshots'}" data-inst-tab="screenshots">Скриншоты</button>
+      <div class="detail-tabs subtabs" role="tablist" aria-label="${t('Разделы инстанса', 'Instance sections')}">
+        <button type="button" class="subtab${activeTab() === 'overview' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'overview'}" data-inst-tab="overview">${t('Обзор', 'Overview')}</button>
+        <button type="button" class="subtab${activeTab() === 'mods' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'mods'}" data-inst-tab="mods">${t('Моды', 'Mods')}${Array.isArray(mods) && mods.length ? ` <span class="count">${mods.length}</span>` : ''}</button>
+        <button type="button" class="subtab${activeTab() === 'worlds' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'worlds'}" data-inst-tab="worlds">${t('Миры и копии', 'Worlds & backups')}</button>
+        <button type="button" class="subtab${activeTab() === 'screenshots' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'screenshots'}" data-inst-tab="screenshots">${t('Скриншоты', 'Screenshots')}</button>
       </div>
       ${
         activeTab() === 'mods'
@@ -140,30 +141,30 @@ export function createInstancesView(ctx) {
               ? `<div id="inst-tab-body">${renderScreenshotsTab(inst, shotsCache.get(inst.id) || { loading: true, items: [] })}</div>`
               : `<div class="facts">
         <div class="fact">
-          <div class="fact-label">Последний запуск</div>
+          <div class="fact-label">${t('Последний запуск', 'Last played')}</div>
           <div class="fact-value">${esc(fmtRelative(inst.lastPlayed))}</div>
-          <div class="fact-sub">Создан ${esc(fmtDate(inst.createdAt))}${inst.launchCount ? ` · ${inst.launchCount} ${plural(inst.launchCount, ['запуск', 'запуска', 'запусков'])}` : ''}</div>
+          <div class="fact-sub">${t(`Создан ${esc(fmtDate(inst.createdAt))}`, `Created ${esc(fmtDate(inst.createdAt))}`)}${inst.launchCount ? ` · ${inst.launchCount} ${tp(inst.launchCount, ['запуск', 'запуска', 'запусков'], 'launch', 'launches')}` : ''}</div>
         </div>
         <div class="fact">
-          <div class="fact-label">Наиграно</div>
+          <div class="fact-label">${t('Наиграно', 'Playtime')}</div>
           <div class="fact-value">${esc(fmtPlaytime(inst.playtimeSecs))}</div>
-          <div class="fact-sub">${inst.skinId ? 'Назначен свой скин' : 'Суммарно в этом инстансе'}</div>
+          <div class="fact-sub">${inst.skinId ? t('Назначен свой скин', 'Custom skin set') : t('Суммарно в этом инстансе', 'Total in this instance')}</div>
         </div>
         <div class="fact">
-          <div class="fact-label">Память и окно</div>
-          <div class="fact-value">${inst.memoryMb} МБ</div>
-          <div class="fact-sub">${inst.resolution ? `${inst.resolution.width}×${inst.resolution.height}` : 'Полный экран'}</div>
+          <div class="fact-label">${t('Память и окно', 'Memory & window')}</div>
+          <div class="fact-value">${inst.memoryMb} ${t('МБ', 'MB')}</div>
+          <div class="fact-sub">${inst.resolution ? `${inst.resolution.width}×${inst.resolution.height}` : t('Полный экран', 'Fullscreen')}</div>
         </div>
       </div>
-      <p class="detail-desc">${esc(inst.notes?.trim() || 'Отдельная сборка со своими модами, мирами и настройками. Файлы игры лежат в общей библиотеке Helios и не дублируются между инстансами.')}</p>
+      <p class="detail-desc">${esc(inst.notes?.trim() || t('Отдельная сборка со своими модами, мирами и настройками. Файлы игры лежат в общей библиотеке Helios и не дублируются между инстансами.', 'Isolated instance with its own mods, worlds, and settings. Game files live in the shared Helios library without duplication.'))}</p>
       <div class="detail-manage">
-        ${inst.id !== ctx.data.settings.activeInstance ? `<button type="button" class="btn btn-quiet btn-sm" data-set-active="${esc(inst.id)}">${icon('check', 14)} Сделать активным</button>` : ''}
-        <button type="button" class="btn btn-quiet btn-sm" data-folder="${esc(inst.id)}">${icon('folder', 14)} Папка сборки</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-cleanup-mods="${esc(inst.id)}">${icon('sparkles', 14)} Очистить моды</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-diagnose="${esc(inst.id)}">${icon('zap', 14)} Анализ логов</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-export-mrpack="${esc(inst.id)}">${icon('upload', 14)} Экспорт .mrpack</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-duplicate="${esc(inst.id)}">${icon('copy', 14)} Дублировать</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-delete="${esc(inst.id)}" style="color:var(--danger)">${icon('trash', 14)} Удалить</button>
+        ${inst.id !== ctx.data.settings.activeInstance ? `<button type="button" class="btn btn-quiet btn-sm" data-set-active="${esc(inst.id)}">${icon('check', 14)} ${t('Сделать активным', 'Set active')}</button>` : ''}
+        <button type="button" class="btn btn-quiet btn-sm" data-folder="${esc(inst.id)}">${icon('folder', 14)} ${t('Папка сборки', 'Open folder')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-cleanup-mods="${esc(inst.id)}">${icon('sparkles', 14)} ${t('Очистить моды', 'Clean up mods')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-diagnose="${esc(inst.id)}">${icon('zap', 14)} ${t('Анализ логов', 'Analyze logs')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-export-mrpack="${esc(inst.id)}">${icon('upload', 14)} ${t('Экспорт .mrpack', 'Export .mrpack')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-duplicate="${esc(inst.id)}">${icon('copy', 14)} ${t('Дублировать', 'Duplicate')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-delete="${esc(inst.id)}" style="color:var(--danger)">${icon('trash', 14)} ${t('Удалить', 'Delete')}</button>
       </div>`
       }`;
   }
@@ -235,7 +236,7 @@ export function createInstancesView(ctx) {
     const tabBtn = rootEl?.querySelector('[data-inst-tab="mods"]');
     if (!tabBtn) return;
     const mods = ctx.state.installedMods.get(instId);
-    tabBtn.innerHTML = `Моды${Array.isArray(mods) && mods.length ? ` <span class="count">${mods.length}</span>` : ''}`;
+    tabBtn.innerHTML = `${t('Моды', 'Mods')}${Array.isArray(mods) && mods.length ? ` <span class="count">${mods.length}</span>` : ''}`;
   }
 
   function patchInstModsList() {
@@ -314,9 +315,9 @@ export function createInstancesView(ctx) {
         if (!filename) return;
         const folderLabel = projectType === 'mod' ? 'mods' : projectType === 'shader' ? 'shaderpacks' : projectType === 'resourcepack' ? 'resourcepacks' : 'datapacks';
         const ok = await ctx.confirmDialog({
-          title: 'Удалить файл из инстанса?',
-          message: `«${filename}» будет удалён из папки ${folderLabel} инстанса «${sel.name}».\nОтменить это действие нельзя.`,
-          confirmText: 'Удалить файл',
+          title: t('Удалить файл из инстанса?', 'Remove file from instance?'),
+          message: t(`«${filename}» будет удалён из папки ${folderLabel} инстанса «${sel.name}».\nОтменить это действие нельзя.`, `"${filename}" will be deleted from the ${folderLabel} folder of "${sel.name}".\nThis action cannot be undone.`),
+          confirmText: t('Удалить файл', 'Delete file'),
           danger: true,
         });
         if (!ok) return;
@@ -327,7 +328,7 @@ export function createInstancesView(ctx) {
           ctx.state.installedMods.set(sel.id, list);
           ctx.notifyModsChanged?.(sel.id, list);
           updateDetail(root);
-          ctx.toast('Файл удалён.', 'success', 2600);
+          ctx.toast(t('Файл удалён.', 'File deleted.'), 'success', 2600);
         } catch (err) {
           btn.disabled = false;
           ctx.toast(normalizeError(err), 'error');
@@ -351,7 +352,7 @@ export function createInstancesView(ctx) {
         btn.disabled = true;
         try {
           await ctx.api.invoke('backup_world', { instanceId: sel.id, worldFolder: btn.dataset.backupWorld });
-          ctx.toast('Точка сохранения мира создана.', 'success', 3200);
+          ctx.toast(t('Точка сохранения мира создана.', 'World backup created.'), 'success', 3200);
           void loadWorlds(sel.id, true);
         } catch (err) {
           btn.disabled = false;
@@ -361,15 +362,15 @@ export function createInstancesView(ctx) {
       }
       if (btn.matches('[data-restore-backup]')) {
         const ok = await ctx.confirmDialog({
-          title: 'Восстановить мир из копии?',
-          message: `Текущий мир «${btn.dataset.backupWorldName || ''}» будет заменён выбранной точкой сохранения.`,
-          confirmText: 'Восстановить',
+          title: t('Восстановить мир из копии?', 'Restore world from backup?'),
+          message: t(`Текущий мир «${btn.dataset.backupWorldName || ''}» будет заменён выбранной точкой сохранения.`, `The current world "${btn.dataset.backupWorldName || ''}" will be replaced with the selected backup.`),
+          confirmText: t('Восстановить', 'Restore'),
         });
         if (!ok) return;
         btn.disabled = true;
         try {
           await ctx.api.invoke('restore_world_backup', { instanceId: sel.id, backupId: btn.dataset.restoreBackup });
-          ctx.toast('Мир успешно восстановлен из копии.', 'success', 4000);
+          ctx.toast(t('Мир успешно восстановлен из копии.', 'World restored from backup.'), 'success', 4000);
           void loadWorlds(sel.id, true);
         } catch (err) {
           btn.disabled = false;
@@ -379,15 +380,15 @@ export function createInstancesView(ctx) {
       }
       if (btn.matches('[data-delete-backup]')) {
         const ok = await ctx.confirmDialog({
-          title: 'Удалить копию мира?',
-          message: 'Архив точки сохранения будет удалён с диска.',
-          confirmText: 'Удалить',
+          title: t('Удалить копию мира?', 'Delete world backup?'),
+          message: t('Архив точки сохранения будет удалён с диска.', 'The backup archive will be deleted from disk.'),
+          confirmText: t('Удалить', 'Delete'),
           danger: true,
         });
         if (!ok) return;
         try {
           await ctx.api.invoke('delete_world_backup', { instanceId: sel.id, backupId: btn.dataset.deleteBackup });
-          ctx.toast('Копия удалена.', 'info', 2500);
+          ctx.toast(t('Копия удалена.', 'Backup deleted.'), 'info', 2500);
           void loadWorlds(sel.id, true);
         } catch (err) {
           ctx.toast(normalizeError(err), 'error');
@@ -408,7 +409,7 @@ export function createInstancesView(ctx) {
       if (btn.matches('[data-copy-shot]')) {
         try {
           await ctx.api.invoke('copy_screenshot', { instanceId: sel.id, filename: btn.dataset.copyShot });
-          ctx.toast('Скриншот скопирован в буфер обмена.', 'success', 2600);
+          ctx.toast(t('Скриншот скопирован в буфер обмена.', 'Screenshot copied to clipboard.'), 'success', 2600);
         } catch (err) {
           ctx.toast(normalizeError(err), 'error');
         }
@@ -416,9 +417,9 @@ export function createInstancesView(ctx) {
       }
       if (btn.matches('[data-delete-shot]')) {
         const ok = await ctx.confirmDialog({
-          title: 'Удалить скриншот?',
-          message: `Файл «${btn.dataset.deleteShot}» будет удалён.`,
-          confirmText: 'Удалить',
+          title: t('Удалить скриншот?', 'Delete screenshot?'),
+          message: t(`Файл «${btn.dataset.deleteShot}» будет удалён.`, `"${btn.dataset.deleteShot}" will be deleted.`),
+          confirmText: t('Удалить', 'Delete'),
           danger: true,
         });
         if (!ok) return;
@@ -428,7 +429,7 @@ export function createInstancesView(ctx) {
           updateDetail(root);
           const body = root.querySelector('#inst-tab-body');
           if (body) void hydrateScreenshots(ctx, body, sel.id, items || []);
-          ctx.toast('Скриншот удалён.', 'info', 2400);
+          ctx.toast(t('Скриншот удалён.', 'Screenshot deleted.'), 'info', 2400);
         } catch (err) {
           ctx.toast(normalizeError(err), 'error');
         }
@@ -463,7 +464,7 @@ export function createInstancesView(ctx) {
         await ctx.activateInstance(sel.id, false);
         updateDetail(root);
         ctx.renderRail?.();
-        ctx.toast(`Активный инстанс: «${sel.name}».`, 'success');
+        ctx.toast(t(`Активный инстанс: «${sel.name}».`, `Active instance: "${sel.name}".`), 'success');
         return;
       }
       if (btn.matches('[data-folder]')) {
@@ -481,7 +482,7 @@ export function createInstancesView(ctx) {
           ctx.applyBootstrap(data);
           ctx.state.selectedInstanceId = data.settings.activeInstance;
           ctx.rerender({ keepScroll: true });
-          ctx.toast(`Создана копия «${sel.name}» вместе с файлами сборки.`, 'success', 5600);
+          ctx.toast(t(`Создана копия «${sel.name}» вместе с файлами сборки.`, `Created a copy of "${sel.name}" with all instance files.`), 'success', 5600);
         } catch (error) {
           btn.disabled = false;
           ctx.toast(String(error?.message || error), 'error');
@@ -491,20 +492,20 @@ export function createInstancesView(ctx) {
       if (btn.matches('[data-delete]')) {
         const modal = ctx.openModal?.({
           className: 'modal-confirm',
-          html: `<header class="modal-head"><div><h2 id="modal-title" class="modal-title">Удалить «${esc(sel.name)}»?</h2></div><button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button></header>
+          html: `<header class="modal-head"><div><h2 id="modal-title" class="modal-title">${t(`Удалить «${esc(sel.name)}»?`, `Delete "${esc(sel.name)}"?`)}</h2></div><button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button></header>
             <div class="modal-body">
-              <label class="checkbox-row"><input type="checkbox" id="del-files-checked" checked> Удалить и папку с мирами, модами и настройками (${esc(sel.id.slice(0, 8))}…)</label>
-              <p class="confirm-text">Без галочки инстанс исчезнет из Helios, а его файлы останутся на диске. Отменить удаление нельзя.</p>
+              <label class="checkbox-row"><input type="checkbox" id="del-files-checked" checked> ${t(`Удалить и папку с мирами, модами и настройками (${esc(sel.id.slice(0, 8))}…)`, `Also delete folder with worlds, mods, and settings (${esc(sel.id.slice(0, 8))}…)`)}</label>
+              <p class="confirm-text">${t('Без галочки инстанс исчезнет из Helios, а его файлы останутся на диске. Отменить удаление нельзя.', 'If unchecked, the instance is removed from Helios while its files stay on disk. This cannot be undone.')}</p>
             </div>
-            <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Отмена</button><button type="button" class="btn btn-danger" data-confirm-delete>${icon('trash', 15)} Удалить инстанс</button></footer>`,
+            <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>${t('Отмена', 'Cancel')}</button><button type="button" class="btn btn-danger" data-confirm-delete>${icon('trash', 15)} ${t('Удалить инстанс', 'Delete instance')}</button></footer>`,
         });
         if (!modal) {
           // Fallback to the shared confirm dialog if the global modal API is not exposed.
           void (async () => {
             const ok = await ctx.confirmDialog({
-              title: `Удалить «${sel.name}»?`,
-              message: 'Инстанс исчезнет из Helios. Файлы на диске останутся.',
-              confirmText: 'Удалить',
+              title: t(`Удалить «${sel.name}»?`, `Delete "${sel.name}"?`),
+              message: t('Инстанс исчезнет из Helios. Файлы на диске останутся.', 'The instance will be removed from Helios. Its files will stay on disk.'),
+              confirmText: t('Удалить', 'Delete'),
               danger: true,
             });
             if (!ok) return;
@@ -513,7 +514,7 @@ export function createInstancesView(ctx) {
               ctx.applyBootstrap(data);
               ctx.state.selectedInstanceId = data.settings.activeInstance;
               ctx.rerender({ keepScroll: true });
-              ctx.toast('Инстанс удалён из списка.', 'success');
+              ctx.toast(t('Инстанс удалён из списка.', 'Instance removed from list.'), 'success');
             } catch (error) {
               ctx.toast(String(error?.message || error), 'error');
             }
@@ -524,17 +525,17 @@ export function createInstancesView(ctx) {
         confirmBtn.addEventListener('click', async () => {
           const deleteFiles = modal.el.querySelector('#del-files-checked').checked;
           confirmBtn.disabled = true;
-          confirmBtn.innerHTML = `${icon('refresh', 15, 'spin')} Удаляем…`;
+          confirmBtn.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Удаляем…', 'Deleting…')}`;
           try {
             const data = await ctx.api.invoke('delete_instance', { instanceId: sel.id, deleteFiles });
             ctx.applyBootstrap(data);
             ctx.state.selectedInstanceId = data.settings.activeInstance;
             modal.close();
             ctx.rerender({ keepScroll: true });
-            ctx.toast(deleteFiles ? `Инстанс «${sel.name}» и его файлы удалены.` : `Инстанс «${sel.name}» убран из Helios.`, 'success');
+            ctx.toast(deleteFiles ? t(`Инстанс «${sel.name}» и его файлы удалены.`, `Instance "${sel.name}" and its files were deleted.`) : t(`Инстанс «${sel.name}» убран из Helios.`, `Instance "${sel.name}" was removed from Helios.`), 'success');
           } catch (error) {
             confirmBtn.disabled = false;
-            confirmBtn.innerHTML = `${icon('trash', 15)} Удалить инстанс`;
+            confirmBtn.innerHTML = `${icon('trash', 15)} ${t('Удалить инстанс', 'Delete instance')}`;
             ctx.toast(String(error?.message || error), 'error');
           }
         });

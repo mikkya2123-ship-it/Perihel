@@ -1,4 +1,6 @@
 import { icon } from '../icons.js';
+import { t, tp, isEn } from '../i18n.js';
+import { translateBackendText } from '../i18n-backend.js';
 import { openServerModal } from './servers-modal.js';
 import { openCleanupModal } from './cleanup-modal.js';
 import { srvSelectHtml, bindSrvSelects } from './srv-select.js';
@@ -7,28 +9,31 @@ import {
   safeImgUrl,
   loaderLabel,
   fmtDate,
-  plural,
   normalizeError,
   extractServerAddressFromText,
   toast,
 } from '../ui.js';
 
-const FILTERS = [
-  { id: 'all', label: 'Все' },
-  { id: 'companion', label: 'Aternos / обычные' },
-  { id: 'exaroton', label: 'exaroton' },
-  { id: 'pterodactyl', label: 'Pterodactyl' },
-  { id: 'files', label: 'SFTP / Папка' },
-  { id: 'local', label: 'Локальные' },
-];
+function getFilters() {
+  return [
+    { id: 'all', label: t('Все', 'All') },
+    { id: 'companion', label: t('Aternos / обычные', 'Aternos / Standard') },
+    { id: 'exaroton', label: 'exaroton' },
+    { id: 'pterodactyl', label: 'Pterodactyl' },
+    { id: 'files', label: t('SFTP / Папка', 'SFTP / Folder') },
+    { id: 'local', label: t('Локальные', 'Local') },
+  ];
+}
 
-const QUICK_CMDS = [
-  { cmd: 'list', label: 'list' },
-  { cmd: 'save-all', label: 'save-all' },
-  { cmd: 'whitelist on', label: 'whitelist on' },
-  { cmd: 'whitelist off', label: 'whitelist off' },
-  { cmd: 'say Привет!', label: 'say Привет!' },
-];
+function getQuickCmds() {
+  return [
+    { cmd: 'list', label: 'list' },
+    { cmd: 'save-all', label: 'save-all' },
+    { cmd: 'whitelist on', label: 'whitelist on' },
+    { cmd: 'whitelist off', label: 'whitelist off' },
+    { cmd: t('say Привет!', 'say Hello!'), label: t('say Привет!', 'say Hello!') },
+  ];
+}
 
 function isAternosAddress(addr) {
   return /(?:^|\.)aternos\.me(?::\d+)?$/i.test(String(addr || '').trim());
@@ -38,14 +43,14 @@ function kindMeta(srv) {
   const kind = srv?.kind || 'companion';
   if (kind === 'companion') {
     if (isAternosAddress(srv?.address)) return { label: 'Aternos', cls: 'is-aternos', key: 'aternos' };
-    return { label: 'Обычный', cls: '', key: 'companion' };
+    return { label: t('Обычный', 'Standard'), cls: '', key: 'companion' };
   }
   if (kind === 'exaroton') return { label: 'exaroton', cls: 'is-exaroton', key: 'exaroton' };
   if (kind === 'pterodactyl') return { label: 'Pterodactyl', cls: 'is-pterodactyl', key: 'pterodactyl' };
   if (kind === 'sftp') return { label: 'SFTP', cls: '', key: 'sftp' };
-  if (kind === 'folder') return { label: 'Папка mods', cls: '', key: 'folder' };
-  if (kind === 'local') return { label: 'Локальный', cls: 'is-local', key: 'local' };
-  return { label: 'Обычный', cls: '', key: 'companion' };
+  if (kind === 'folder') return { label: t('Папка mods', 'mods folder'), cls: '', key: 'folder' };
+  if (kind === 'local') return { label: t('Локальный', 'Local'), cls: 'is-local', key: 'local' };
+  return { label: t('Обычный', 'Standard'), cls: '', key: 'companion' };
 }
 
 function supportsRemoteApi(kind) {
@@ -65,21 +70,21 @@ function matchesFilter(srv, filterId) {
 
 function stateRu(stateStr) {
   const map = {
-    online: 'В сети',
-    running: 'Работает',
-    starting: 'Запускается',
-    stopping: 'Останавливается',
-    restarting: 'Перезапуск',
-    saving: 'Сохранение',
-    loading: 'Загрузка',
-    preparing: 'Подготовка',
-    pending: 'Ожидание',
-    transferring: 'Перенос',
-    crashed: 'Сбой',
-    offline: 'Выключен',
-    unknown: 'Неизвестно',
+    online: t('В сети', 'Online'),
+    running: t('Работает', 'Running'),
+    starting: t('Запускается', 'Starting'),
+    stopping: t('Останавливается', 'Stopping'),
+    restarting: t('Перезапуск', 'Restarting'),
+    saving: t('Сохранение', 'Saving'),
+    loading: t('Загрузка', 'Loading'),
+    preparing: t('Подготовка', 'Preparing'),
+    pending: t('Ожидание', 'Pending'),
+    transferring: t('Перенос', 'Transferring'),
+    crashed: t('Сбой', 'Crashed'),
+    offline: t('Выключен', 'Offline'),
+    unknown: t('Неизвестно', 'Unknown'),
   };
-  return map[String(stateStr || '').toLowerCase()] || stateStr || 'Неизвестно';
+  return map[String(stateStr || '').toLowerCase()] || stateStr || t('Неизвестно', 'Unknown');
 }
 
 function fmtUptime(secs) {
@@ -88,9 +93,9 @@ function fmtUptime(secs) {
   const h = Math.floor(n / 3600);
   const m = Math.floor((n % 3600) / 60);
   const s = n % 60;
-  if (h > 0) return `${h} ч ${m} мин`;
-  if (m > 0) return `${m} мин`;
-  return `${s} с`;
+  if (h > 0) return t(`${h} ч ${m} мин`, `${h} h ${m} min`);
+  if (m > 0) return t(`${m} мин`, `${m} min`);
+  return t(`${s} с`, `${s} s`);
 }
 
 function modrinthUrlFor(entry) {
@@ -108,12 +113,12 @@ function modInstallQuery(entry) {
 
 function copyText(text, successMsg) {
   if (!navigator.clipboard?.writeText) {
-    toast('Буфер обмена недоступен.', 'info');
+    toast(t('Буфер обмена недоступен.', 'Clipboard is unavailable.'), 'info');
     return;
   }
   navigator.clipboard.writeText(String(text || '')).then(
-    () => toast(successMsg || 'Скопировано.', 'success', 2600),
-    () => toast('Не удалось скопировать.', 'error')
+    () => toast(successMsg || t('Скопировано.', 'Copied.'), 'success', 2600),
+    () => toast(t('Не удалось скопировать.', 'Failed to copy.'), 'error')
   );
 }
 
@@ -182,13 +187,13 @@ export function createServersView(ctx) {
       return { cls: 'is-offline', text: stateRu(st.state) };
     }
     const ping = ctx.state.serverPings.get(srv.address);
-    if (!ping) return { cls: '', text: 'не проверен' };
-    if (ping.online) return { cls: 'is-online', text: `${ping.playersOnline}/${ping.playersMax}${ping.latencyMs != null ? ` · ${ping.latencyMs} мс` : ''}` };
+    if (!ping) return { cls: '', text: t('не проверен', 'not checked') };
+    if (ping.online) return { cls: 'is-online', text: `${ping.playersOnline}/${ping.playersMax}${ping.latencyMs != null ? ` · ${ping.latencyMs} ${t('мс', 'ms')}` : ''}` };
     const errLower = String(ping.error || '').toLowerCase();
     if (errLower.includes('запуска') || errLower.includes('останавлива')) {
-      return { cls: 'is-starting', text: ping.error };
+      return { cls: 'is-starting', text: translateBackendText(ping.error) };
     }
-    return { cls: 'is-offline', text: ping.error || 'выключен' };
+    return { cls: 'is-offline', text: translateBackendText(ping.error) || t('выключен', 'offline') };
   }
 
   function patchPanelOnly() {
@@ -242,21 +247,21 @@ export function createServersView(ctx) {
     if (hasAnyServers) {
       return `<div class="srv-empty-hub">
         ${icon('server', 28)}
-        <h2>В этом фильтре пока пусто</h2>
-        <p>Добавьте сервер нужного типа или переключитесь на вкладку «Все».</p>
+        <h2>${t('В этом фильтре пока пусто', 'Nothing in this filter yet')}</h2>
+        <p>${t('Добавьте сервер нужного типа или переключитесь на вкладку «Все».', 'Add a server of this type or switch to the “All” tab.')}</p>
         <div class="srv-empty-actions">
-          <button type="button" class="btn btn-ghost" data-filter="all">Показать все</button>
-          <button type="button" class="btn btn-primary" data-add-srv>${icon('plus', 15)} Добавить сервер</button>
+          <button type="button" class="btn btn-ghost" data-filter="all">${t('Показать все', 'Show all')}</button>
+          <button type="button" class="btn btn-primary" data-add-srv>${icon('plus', 15)} ${t('Добавить сервер', 'Add server')}</button>
         </div>
       </div>`;
     }
     return `<div class="srv-empty-hub">
       ${icon('server', 32)}
-      <h2>Добавьте свой первый сервер</h2>
-      <p>Для Aternos доступны пинг, быстрый вход, разбор киков и умная сверка модов через <code>.mrpack</code> / JSON (без Sodium и Iris). Для exaroton, Pterodactyl, SFTP и локальных серверов работает прямое управление и загрузка модов.</p>
+      <h2>${t('Добавьте свой первый сервер', 'Add your first server')}</h2>
+      <p>${t('Для Aternos доступны пинг, быстрый вход, разбор киков и умная сверка модов через <code>.mrpack</code> / JSON (без Sodium и Iris). Для exaroton, Pterodactyl, SFTP и локальных серверов работает прямое управление и загрузка модов.', 'Aternos supports ping, quick join, kick diagnosis, and smart mod sync via <code>.mrpack</code> / JSON (excluding Sodium and Iris). exaroton, Pterodactyl, SFTP, and local servers support direct control and mod uploads.')}</p>
       <div class="srv-empty-actions">
-        <button type="button" class="btn btn-primary btn-lg" data-add-srv>${icon('plus', 16)} Добавить сервер</button>
-        <button type="button" class="btn btn-ghost btn-lg" data-add-local>${icon('drive', 15)} Локальный сервер</button>
+        <button type="button" class="btn btn-primary btn-lg" data-add-srv>${icon('plus', 16)} ${t('Добавить сервер', 'Add server')}</button>
+        <button type="button" class="btn btn-ghost btn-lg" data-add-local>${icon('drive', 15)} ${t('Локальный сервер', 'Local server')}</button>
       </div>
     </div>`;
   }
@@ -272,14 +277,14 @@ export function createServersView(ctx) {
     const pingErrLower = String(ping?.error || '').toLowerCase();
     const pingTransition = !ping?.online && (pingErrLower.includes('запуска') || pingErrLower.includes('останавлива'));
     const statusText = stEntry?.loading
-      ? 'Проверяем…'
+      ? t('Проверяем…', 'Checking…')
       : supportsRemoteApi(kind) && st
         ? stateRu(st.state)
         : ping
           ? ping.online
-            ? 'Онлайн'
-            : ping.error || 'Офлайн'
-          : 'Не проверен';
+            ? t('Онлайн', 'Online')
+            : translateBackendText(ping.error) || t('Офлайн', 'Offline')
+          : t('Не проверен', 'Not checked');
     const statusCls = stEntry?.loading ? '' : isOnline ? 'is-ok' : st?.state === 'crashed' ? 'is-bad' : st?.state === 'starting' || st?.state === 'restarting' || pingTransition ? 'is-warn' : '';
 
     const playersVal = st && supportsRemoteApi(kind) && (st.playersMax > 0 || st.online)
@@ -288,11 +293,11 @@ export function createServersView(ctx) {
         ? `${ping.playersOnline}/${ping.playersMax}`
         : '—';
 
-    const thirdLabel = supportsRemoteApi(kind) && st?.software ? 'Ядро / версия' : 'Задержка';
+    const thirdLabel = supportsRemoteApi(kind) && st?.software ? t('Ядро / версия', 'Software / version') : t('Задержка', 'Latency');
     const thirdVal = supportsRemoteApi(kind) && st?.software
       ? `${st.software} ${st.version || ''}`.trim()
       : ping?.online && ping?.latencyMs != null
-        ? `${ping.latencyMs} мс`
+        ? `${ping.latencyMs} ${t('мс', 'ms')}`
         : ping?.online && ping?.versionName
           ? ping.versionName
           : '—';
@@ -300,10 +305,10 @@ export function createServersView(ctx) {
     const fourthLabel = st?.cpuPercent != null
       ? 'CPU / RAM'
       : st?.uptimeSecs
-        ? 'Аптайм'
+        ? t('Аптайм', 'Uptime')
         : inst
-          ? 'Сборка'
-          : 'Режим';
+          ? t('Сборка', 'Instance')
+          : t('Режим', 'Mode');
     const fourthVal = st?.cpuPercent != null
       ? `${Math.round(st.cpuPercent)}%`
       : st?.uptimeSecs
@@ -312,31 +317,31 @@ export function createServersView(ctx) {
           ? `${loaderLabel(inst.loader)} ${inst.versionId}`
           : km.label;
     const fourthSub = st?.cpuPercent != null
-      ? `${st.memoryMb ?? 0}${st.memoryLimitMb ? ` / ${st.memoryLimitMb}` : ''} МБ`
+      ? `${st.memoryMb ?? 0}${st.memoryLimitMb ? ` / ${st.memoryLimitMb}` : ''} ${t('МБ', 'MB')}`
       : '';
 
     const powerBusy = busy.has(`power:${srv.id}`);
     const powerHtml = supportsRemoteApi(kind)
       ? `<div class="srv-power-row">
-          <button type="button" class="btn btn-primary btn-sm" data-power="start" ${powerBusy || (kind === 'local' && (!lInfo?.jarReady || !lInfo?.eulaAccepted)) ? 'disabled' : ''}>${powerBusy ? icon('refresh', 13, 'spin') : icon('play', 13)} Запустить</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-power="stop" ${powerBusy ? 'disabled' : ''}>${icon('stop', 12)} Стоп</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-power="restart" ${powerBusy ? 'disabled' : ''}>${icon('refresh', 13)} Перезапуск</button>
-          ${kind === 'pterodactyl' || kind === 'local' ? `<button type="button" class="btn btn-quiet btn-sm" data-power="kill" ${powerBusy ? 'disabled' : ''} title="Принудительно завершить процесс">Завершить</button>` : ''}
-          <button type="button" class="btn btn-quiet btn-sm" data-refresh-srv>${icon('refresh', 13)} Обновить статус</button>
+          <button type="button" class="btn btn-primary btn-sm" data-power="start" ${powerBusy || (kind === 'local' && (!lInfo?.jarReady || !lInfo?.eulaAccepted)) ? 'disabled' : ''}>${powerBusy ? icon('refresh', 13, 'spin') : icon('play', 13)} ${t('Запустить', 'Start')}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-power="stop" ${powerBusy ? 'disabled' : ''}>${icon('stop', 12)} ${t('Стоп', 'Stop')}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-power="restart" ${powerBusy ? 'disabled' : ''}>${icon('refresh', 13)} ${t('Перезапуск', 'Restart')}</button>
+          ${kind === 'pterodactyl' || kind === 'local' ? `<button type="button" class="btn btn-quiet btn-sm" data-power="kill" ${powerBusy ? 'disabled' : ''} title="${t('Принудительно завершить процесс', 'Force-kill process')}">${t('Завершить', 'Kill')}</button>` : ''}
+          <button type="button" class="btn btn-quiet btn-sm" data-refresh-srv>${icon('refresh', 13)} ${t('Обновить статус', 'Refresh status')}</button>
         </div>`
       : `<div class="srv-power-row">
-          <button type="button" class="btn btn-ghost btn-sm" data-refresh-srv>${icon('refresh', 13)} Обновить пинг</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-tab="sync">${icon('layers', 13)} Сверить моды</button>
-          <button type="button" class="btn btn-quiet btn-sm" data-copy-addr>${icon('copy', 13)} Скопировать адрес</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-refresh-srv>${icon('refresh', 13)} ${t('Обновить пинг', 'Refresh ping')}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-tab="sync">${icon('layers', 13)} ${t('Сверить моды', 'Sync mods')}</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-copy-addr>${icon('copy', 13)} ${t('Скопировать адрес', 'Copy address')}</button>
         </div>`;
 
     const localSetupNotice = kind === 'local' && lInfo && (!lInfo.jarReady || !lInfo.eulaAccepted)
       ? `<div class="notice notice-warn" style="margin-bottom:14px">
           ${icon('alert', 17)}
           <div class="notice-body">
-            <div><strong>Локальный сервер ещё не готов.</strong> ${!lInfo.jarReady ? 'Нужно скачать ядро server.jar' : 'Нужно принять Minecraft EULA'} во вкладке «Настройки».</div>
+            <div><strong>${t('Локальный сервер ещё не готов.', 'Local server is not ready yet.')}</strong> ${!lInfo.jarReady ? t('Нужно скачать ядро server.jar', 'You need to download server.jar') : t('Нужно принять Minecraft EULA', 'You need to accept the Minecraft EULA')} ${t('во вкладке «Настройки».', 'in the “Settings” tab.')}</div>
             <div class="notice-actions">
-              <button type="button" class="btn btn-primary btn-sm" data-tab="settings">${icon('settings', 13)} Открыть подготовку</button>
+              <button type="button" class="btn btn-primary btn-sm" data-tab="settings">${icon('settings', 13)} ${t('Открыть подготовку', 'Open setup')}</button>
             </div>
           </div>
         </div>`
@@ -346,40 +351,40 @@ export function createServersView(ctx) {
       ? `<div class="notice notice-offline" style="margin-bottom:14px">
           ${icon('info', 16)}
           <div class="notice-body">
-            <div><strong>Локальный профиль:</strong> для обычных серверов с <code>online-mode=true</code> нужен вход через Microsoft.</div>
+            <div>${t('<strong>Локальный профиль:</strong> для обычных серверов с <code>online-mode=true</code> нужен вход через Microsoft.', '<strong>Offline profile:</strong> standard servers with <code>online-mode=true</code> require a Microsoft sign-in.')}</div>
             <div class="notice-actions">
-              <button type="button" class="btn btn-ghost btn-sm" data-open-ms-auth>${icon('shield', 13)} Войти через Microsoft</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-open-ms-auth>${icon('shield', 13)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}</button>
             </div>
           </div>
         </div>`
       : '';
 
     const errNotice = stEntry?.error
-      ? `<div class="notice notice-error" style="margin-bottom:14px">${icon('alert', 16)}<div>${esc(stEntry.error)}</div></div>`
+      ? `<div class="notice notice-error" style="margin-bottom:14px">${icon('alert', 16)}<div>${esc(translateBackendText(stEntry.error))}</div></div>`
       : '';
 
     const motdText = st?.motd || ping?.motd || '';
-    const diskLine = st?.diskMb != null ? `<p style="margin-top:6px">Диск: <strong>${st.diskMb} МБ</strong>${st.playerNames?.length ? ` · Игроки: ${esc(st.playerNames.join(', '))}` : ''}</p>` : '';
+    const diskLine = st?.diskMb != null ? `<p style="margin-top:6px">${t('Диск:', 'Disk:')} <strong>${st.diskMb} ${t('МБ', 'MB')}</strong>${st.playerNames?.length ? ` · ${t('Игроки:', 'Players:')} ${esc(st.playerNames.join(', '))}` : ''}</p>` : '';
 
     const companionBox = kind === 'companion'
       ? `<div class="srv-card-box">
-          <h3>${isAternosAddress(srv.address) ? 'Работа с Aternos' : 'Режим компаньона'}</h3>
+          <h3>${isAternosAddress(srv.address) ? t('Работа с Aternos', 'Working with Aternos') : t('Режим компаньона', 'Companion mode')}</h3>
           <p>${isAternosAddress(srv.address)
-            ? 'У Aternos нет официального API, а правила запрещают ботов и обход защиты. Управлять модами удобно прямо отсюда: экспортируйте архив без клиентских модов (Sodium, Iris, Mod Menu) или импортируйте .mrpack / JSON для сверки и докачки недостающего.'
-            : 'Поддерживаются пинг, быстрый вход, разбор ошибок подключения и двусторонняя сверка модов через манифест (.mrpack или JSON).'}</p>
+            ? t('У Aternos нет официального API, а правила запрещают ботов и обход защиты. Управлять модами удобно прямо отсюда: экспортируйте архив без клиентских модов (Sodium, Iris, Mod Menu) или импортируйте .mrpack / JSON для сверки и докачки недостающего.', 'Aternos has no official API, and its rules forbid bots and protection bypasses. Manage mods right here: export an archive without client-only mods (Sodium, Iris, Mod Menu), or import .mrpack / JSON to compare and install what is missing.')
+            : t('Поддерживаются пинг, быстрый вход, разбор ошибок подключения и двусторонняя сверка модов через манифест (.mrpack или JSON).', 'Supports ping, quick join, connection error diagnosis, and two-way mod sync via manifest (.mrpack or JSON).')}</p>
           <div class="srv-quick-links">
-            ${isAternosAddress(srv.address) ? `<button type="button" class="btn btn-ghost btn-sm" data-ext="https://aternos.org/server/">${icon('external', 13)} Панель Aternos</button><button type="button" class="btn btn-ghost btn-sm" data-ext="https://aternos.org/addons/">${icon('external', 13)} Моды Aternos</button>` : ''}
-            <button type="button" class="btn btn-quiet btn-sm" data-tab="sync">${icon('layers', 13)} Моды и экспорт</button>
+            ${isAternosAddress(srv.address) ? `<button type="button" class="btn btn-ghost btn-sm" data-ext="https://aternos.org/server/">${icon('external', 13)} ${t('Панель Aternos', 'Aternos panel')}</button><button type="button" class="btn btn-ghost btn-sm" data-ext="https://aternos.org/addons/">${icon('external', 13)} ${t('Моды Aternos', 'Aternos mods')}</button>` : ''}
+            <button type="button" class="btn btn-quiet btn-sm" data-tab="sync">${icon('layers', 13)} ${t('Моды и экспорт', 'Mods & export')}</button>
           </div>
         </div>`
       : `<div class="srv-card-box">
-          <h3>Сводка подключения</h3>
-          <p>${motdText ? `MOTD: ${esc(motdText)}` : 'Сервер готов к проверке статуса и синхронизации модов.'}</p>
+          <h3>${t('Сводка подключения', 'Connection summary')}</h3>
+          <p>${motdText ? `MOTD: ${esc(motdText)}` : t('Сервер готов к проверке статуса и синхронизации модов.', 'Server is ready for status checks and mod sync.')}</p>
           ${diskLine}
-          ${srv.notes ? `<p style="margin-top:6px">Заметка: ${esc(srv.notes)}</p>` : ''}
+          ${srv.notes ? `<p style="margin-top:6px">${t('Заметка:', 'Note:')} ${esc(srv.notes)}</p>` : ''}
           <div class="srv-quick-links">
-            <button type="button" class="btn btn-ghost btn-sm" data-tab="sync">${icon('layers', 13)} Сверка и загрузка модов</button>
-            ${supportsRemoteApi(kind) ? `<button type="button" class="btn btn-quiet btn-sm" data-tab="console">${icon('log', 13)} Открыть консоль</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" data-tab="sync">${icon('layers', 13)} ${t('Сверка и загрузка модов', 'Sync & upload mods')}</button>
+            ${supportsRemoteApi(kind) ? `<button type="button" class="btn btn-quiet btn-sm" data-tab="console">${icon('log', 13)} ${t('Открыть консоль', 'Open console')}</button>` : ''}
           </div>
         </div>`;
 
@@ -392,57 +397,57 @@ export function createServersView(ctx) {
     const installTaskId = activeInstallTasks.get(srv.id);
     const kickProgressHtml = kickInstallBusy && installTaskId
       ? `<div class="task-panel" data-progress-for="${esc(installTaskId)}" style="margin-top:10px">
-          <div class="task-head"><span class="task-stage" data-p-stage>Мод</span><span class="task-percent" data-p-percent>…</span></div>
-          <p class="task-label" data-p-label>Скачиваем недостающие моды…</p>
+          <div class="task-head"><span class="task-stage" data-p-stage>${t('Мод', 'Mod')}</span><span class="task-percent" data-p-percent>…</span></div>
+          <p class="task-label" data-p-label>${t('Скачиваем недостающие моды…', 'Downloading missing mods…')}</p>
           <div class="task-bar indeterminate" data-p-bar><i data-p-fill style="width:0%"></i></div>
-          <div class="task-foot"><span data-p-foot>Проверка и загрузка с Modrinth</span><span>SHA-1</span></div>
+          <div class="task-foot"><span data-p-foot>${t('Проверка и загрузка с Modrinth', 'Verifying and downloading from Modrinth')}</span><span>SHA-1</span></div>
           <p class="task-error" data-p-error hidden></p>
         </div>`
       : '';
     const kickActionParts = [];
     if (kick?.kind === 'dyn_ip' && kick.suggestedAddress) {
-      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-kick-join-addr="${esc(kick.suggestedAddress)}" ${!inst ? 'disabled' : ''}>${icon('play', 13)} Войти через ${esc(kick.suggestedAddress)}</button>`);
-      kickActionParts.push(`<button type="button" class="btn btn-ghost btn-sm" data-kick-save-addr="${esc(kick.suggestedAddress)}">${icon('check', 13)} Запомнить адрес</button>`);
+      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-kick-join-addr="${esc(kick.suggestedAddress)}" ${!inst ? 'disabled' : ''}>${icon('play', 13)} ${t(`Войти через ${esc(kick.suggestedAddress)}`, `Join via ${esc(kick.suggestedAddress)}`)}</button>`);
+      kickActionParts.push(`<button type="button" class="btn btn-ghost btn-sm" data-kick-save-addr="${esc(kick.suggestedAddress)}">${icon('check', 13)} ${t('Запомнить адрес', 'Save address')}</button>`);
     }
     if (kick?.kind === 'auth') {
-      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-open-ms-auth>${icon('shield', 13)} Войти через Microsoft</button>`);
+      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-open-ms-auth>${icon('shield', 13)} ${t('Войти через Microsoft', 'Sign in with Microsoft')}</button>`);
     }
     const exactVersionFixes = kick?.kind === 'mod_version_mismatch'
       ? (kick.versionFixes || []).filter((vf) => vf.targetVersion)
       : [];
     if (exactVersionFixes.length && !kickFixedCount) {
-      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-kick-fix-versions ${kickInstallBusy ? 'disabled' : ''}>${kickInstallBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${kickInstallBusy ? 'Подбираем версии…' : `Исправить версии (${exactVersionFixes.length})`}</button>`);
+      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-kick-fix-versions ${kickInstallBusy ? 'disabled' : ''}>${kickInstallBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${kickInstallBusy ? t('Подбираем версии…', 'Matching versions…') : t(`Исправить версии (${exactVersionFixes.length})`, `Fix versions (${exactVersionFixes.length})`)}</button>`);
       if (exactVersionFixes.length === 1 && /^\d+(\.\d+){0,2}$/.test(exactVersionFixes[0].targetVersion) && exactVersionFixes[0].targetVersion.length <= 5) {
-        kickActionParts.push(`<button type="button" class="btn btn-ghost btn-sm" data-kick-search-mod="${esc(exactVersionFixes[0].slug)}">${icon('search', 13)} Выбрать версию</button>`);
+        kickActionParts.push(`<button type="button" class="btn btn-ghost btn-sm" data-kick-search-mod="${esc(exactVersionFixes[0].slug)}">${icon('search', 13)} ${t('Выбрать версию', 'Choose version')}</button>`);
       }
     }
     if (kick?.missingSlugs?.length && !kickFixedCount) {
-      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-kick-install ${kickInstallBusy ? 'disabled' : ''}>${kickInstallBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${kickInstallBusy ? 'Исправляем…' : `Исправить автоматически (${kick.missingSlugs.length})`}</button>`);
+      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-kick-install ${kickInstallBusy ? 'disabled' : ''}>${kickInstallBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${kickInstallBusy ? t('Исправляем…', 'Fixing…') : t(`Исправить автоматически (${kick.missingSlugs.length})`, `Auto-fix (${kick.missingSlugs.length})`)}</button>`);
     }
     if (kickFixedCount > 0) {
-      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-join-srv ${!inst ? 'disabled' : ''}>${icon('play', 13)} Войти на сервер</button>`);
+      kickActionParts.push(`<button type="button" class="btn btn-primary btn-sm" data-join-srv ${!inst ? 'disabled' : ''}>${icon('play', 13)} ${t('Войти на сервер', 'Join server')}</button>`);
     }
     const aternosPasteHtml = kick?.kind === 'aternos_redirect_hint'
       ? `<form class="aternos-paste-row" data-aternos-paste-form>
           <input class="input" data-aternos-paste-input maxlength="800" placeholder="spookfish.aternos.host:27552" autocomplete="off" spellcheck="false">
-          <button type="submit" class="btn btn-primary btn-sm" ${!inst ? 'disabled' : ''}>${icon('play', 13)} Подключить</button>
+          <button type="submit" class="btn btn-primary btn-sm" ${!inst ? 'disabled' : ''}>${icon('play', 13)} ${t('Подключить', 'Connect')}</button>
         </form>`
       : '';
     const cleanupHintHtml = cleanupHintCount > 0
-      ? `<button type="button" class="btn btn-ghost btn-sm" data-open-cleanup>${icon('sparkles', 13)} Убрать лишние (${cleanupHintCount})</button>`
+      ? `<button type="button" class="btn btn-ghost btn-sm" data-open-cleanup>${icon('sparkles', 13)} ${t(`Убрать лишние (${cleanupHintCount})`, `Remove unused (${cleanupHintCount})`)}</button>`
       : '';
     const kickBox = `<div class="srv-card-box">
-      <h3>Разбор ошибки входа</h3>
+      <h3>${t('Разбор ошибки входа', 'Join error diagnosis')}</h3>
       ${kick
-        ? `<p><strong>${esc(kick.title)}</strong> — ${esc(kick.summary)}</p>
-           ${kick.detail ? `<p style="margin-top:6px">${esc(kick.detail)}</p>` : ''}
-           ${kickFixedCount > 0 ? `<p style="margin-top:6px;color:var(--ok)"><strong>Готово:</strong> установлено модов — ${kickFixedCount}. Можно снова заходить на сервер.</p>` : ''}
+        ? `<p><strong>${esc(translateBackendText(kick.title))}</strong> — ${esc(translateBackendText(kick.summary))}</p>
+           ${kick.detail ? `<p style="margin-top:6px">${esc(translateBackendText(kick.detail))}</p>` : ''}
+           ${kickFixedCount > 0 ? `<p style="margin-top:6px;color:var(--ok)">${t(`<strong>Готово:</strong> установлено модов — ${kickFixedCount}. Можно снова заходить на сервер.`, `<strong>Done:</strong> installed ${kickFixedCount} ${tp(kickFixedCount, ['мод', 'мода', 'модов'], 'mod', 'mods')}. You can try joining the server again.`)}</p>` : ''}
            ${aternosPasteHtml}
            ${kickProgressHtml}
            ${kickActionParts.length ? `<div class="srv-quick-links">${kickActionParts.join('')}</div>` : ''}`
-        : `<p>Если сервер не пускает из-за нехватки модов, динамического адреса Aternos или ошибки входа, Helios сам разберёт лог и предложит решение в один клик.</p>`}
+        : `<p>${t('Если сервер не пускает из-за нехватки модов, динамического адреса Aternos или ошибки входа, Helios сам разберёт лог и предложит решение в один клик.', 'If the server rejects you due to missing mods, a dynamic Aternos address, or a login error, Helios can inspect the log and offer a one-click fix.')}</p>`}
       <div class="srv-quick-links">
-        <button type="button" class="btn btn-ghost btn-sm" data-analyze-kick ${!inst || kickBusy ? 'disabled' : ''}>${kickBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${kick ? 'Проверить снова' : 'Проверить последний лог'}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-analyze-kick ${!inst || kickBusy ? 'disabled' : ''}>${kickBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${kick ? t('Проверить снова', 'Check again') : t('Проверить последний лог', 'Check latest log')}</button>
         ${cleanupHintHtml}
       </div>
     </div>`;
@@ -457,7 +462,7 @@ export function createServersView(ctx) {
     if (inst) {
       if (pfEntry?.loading && !pf) {
         preflightHtml = `<div class="srv-preflight is-loading">
-          <div class="srv-pf-head">${icon('refresh', 15, 'spin')}<div><strong>Проверяем совместимость до запуска…</strong><span>Сравниваем версию Minecraft, моды и их версии с сервером.</span></div></div>
+          <div class="srv-pf-head">${icon('refresh', 15, 'spin')}<div><strong>${t('Проверяем совместимость до запуска…', 'Checking compatibility before launch…')}</strong><span>${t('Сравниваем версию Minecraft, моды и их версии с сервером.', 'Comparing Minecraft version, mods, and versions with the server.')}</span></div></div>
         </div>`;
       } else if (pf) {
         const missing = pf.missingMods || [];
@@ -466,25 +471,25 @@ export function createServersView(ctx) {
         const cls = pf.status === 'ready' ? 'is-ready' : pf.status === 'issues' ? 'is-issues' : pf.status === 'mc_mismatch' ? 'is-bad' : 'is-neutral';
         const ic = pf.status === 'ready' ? 'check' : pf.status === 'issues' || pf.status === 'mc_mismatch' ? 'alert' : 'info';
         const srcTag = pf.source === 'forge_ping'
-          ? 'из пинга Forge'
+          ? t('из пинга Forge', 'from Forge ping')
           : pf.source === 'remote_mods'
-            ? 'из папки mods сервера'
+            ? t('из папки mods сервера', 'from server mods folder')
             : pf.source === 'manifest'
-              ? 'из .mrpack / JSON'
+              ? t('из .mrpack / JSON', 'from .mrpack / JSON')
               : '';
         const listHtml = allIssues.length
           ? `<div class="srv-pf-list">${allIssues.slice(0, 8).map((it) => `<div class="srv-pf-row">
               <span class="srv-pf-dot ${it.required ? 'is-req' : ''}" aria-hidden="true"></span>
               <strong>${esc(it.title || it.slug)}</strong>
               <span>${it.kind === 'missing'
-                ? (it.targetVersion ? `нет на ПК → поставить ${esc(it.targetVersion)}` : 'нет на ПК')
-                : `у вас ${esc(it.clientVersion || '?')} → сервер ${esc(it.targetVersion || '?')}`}</span>
-            </div>`).join('')}${allIssues.length > 8 ? `<div class="srv-pf-more">…и ещё ${allIssues.length - 8}</div>` : ''}</div>`
+                ? (it.targetVersion ? t(`нет на ПК → поставить ${esc(it.targetVersion)}`, `missing locally → install ${esc(it.targetVersion)}`) : t('нет на ПК', 'missing locally'))
+                : t(`у вас ${esc(it.clientVersion || '?')} → сервер ${esc(it.targetVersion || '?')}`, `you have ${esc(it.clientVersion || '?')} → server ${esc(it.targetVersion || '?')}`)}</span>
+            </div>`).join('')}${allIssues.length > 8 ? `<div class="srv-pf-more">${t(`…и ещё ${allIssues.length - 8}`, `…and ${allIssues.length - 8} more`)}</div>` : ''}</div>`
           : '';
         const pfProgressHtml = pfFixBusy && pfTaskId
           ? `<div class="task-panel" data-progress-for="${esc(pfTaskId)}" style="margin-top:10px">
-              <div class="task-head"><span class="task-stage" data-p-stage>Мод</span><span class="task-percent" data-p-percent>…</span></div>
-              <p class="task-label" data-p-label>Подбираем и ставим нужные версии…</p>
+              <div class="task-head"><span class="task-stage" data-p-stage>${t('Мод', 'Mod')}</span><span class="task-percent" data-p-percent>…</span></div>
+              <p class="task-label" data-p-label>${t('Подбираем и ставим нужные версии…', 'Finding and installing matching versions…')}</p>
               <div class="task-bar indeterminate" data-p-bar><i data-p-fill style="width:0%"></i></div>
               <div class="task-foot"><span data-p-foot>Modrinth</span><span>SHA-1</span></div>
               <p class="task-error" data-p-error hidden></p>
@@ -494,12 +499,12 @@ export function createServersView(ctx) {
           <div class="srv-pf-head">
             ${icon(ic, 16)}
             <div class="srv-pf-copy">
-              <strong>${esc(pf.headline)}${srcTag ? ` <small>${esc(srcTag)}</small>` : ''}</strong>
-              <span>${esc(pf.detail)}</span>
+              <strong>${esc(translateBackendText(pf.headline))}${srcTag ? ` <small>${esc(srcTag)}</small>` : ''}</strong>
+              <span>${esc(translateBackendText(pf.detail))}</span>
             </div>
             <div class="srv-pf-actions">
-              ${pf.status === 'issues' && allIssues.length ? `<button type="button" class="btn btn-primary btn-sm" data-preflight-fix-all ${pfFixBusy ? 'disabled' : ''}>${pfFixBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${pfFixBusy ? 'Исправляем…' : `Исправить автоматически (${allIssues.length})`}</button>` : ''}
-              <button type="button" class="btn btn-ghost btn-sm" data-preflight-run ${pfBusy ? 'disabled' : ''}>${pfEntry?.loading ? icon('refresh', 13, 'spin') : icon('refresh', 13)} ${pf.status === 'ready' ? 'Перепроверить' : 'Проверить'}</button>
+              ${pf.status === 'issues' && allIssues.length ? `<button type="button" class="btn btn-primary btn-sm" data-preflight-fix-all ${pfFixBusy ? 'disabled' : ''}>${pfFixBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${pfFixBusy ? t('Исправляем…', 'Fixing…') : t(`Исправить автоматически (${allIssues.length})`, `Auto-fix (${allIssues.length})`)}</button>` : ''}
+              <button type="button" class="btn btn-ghost btn-sm" data-preflight-run ${pfBusy ? 'disabled' : ''}>${pfEntry?.loading ? icon('refresh', 13, 'spin') : icon('refresh', 13)} ${pf.status === 'ready' ? t('Перепроверить', 'Re-check') : t('Проверить', 'Check')}</button>
             </div>
           </div>
           ${listHtml}
@@ -510,8 +515,8 @@ export function createServersView(ctx) {
 
     return `${localSetupNotice}${offlineNotice}${errNotice}
       <div class="srv-metrics">
-        <div class="srv-metric ${statusCls}"><span>Статус</span><strong>${esc(statusText)}</strong></div>
-        <div class="srv-metric"><span>Игроки</span><strong>${esc(playersVal)}</strong></div>
+        <div class="srv-metric ${statusCls}"><span>${t('Статус', 'Status')}</span><strong>${esc(statusText)}</strong></div>
+        <div class="srv-metric"><span>${t('Игроки', 'Players')}</span><strong>${esc(playersVal)}</strong></div>
         <div class="srv-metric"><span>${esc(thirdLabel)}</span><strong>${esc(thirdVal)}</strong></div>
         <div class="srv-metric"><span>${esc(fourthLabel)}</span><strong>${esc(fourthVal)}</strong>${fourthSub ? `<small>${esc(fourthSub)}</small>` : ''}</div>
       </div>
@@ -521,7 +526,7 @@ export function createServersView(ctx) {
         ${companionBox}
         ${kickBox}
       </div>
-      ${kind === 'companion' && (motdText || srv.notes) ? `<div class="srv-card-box" style="margin-top:12px"><h3>Детали сервера</h3><p>${motdText ? `MOTD: ${esc(motdText)}` : ''}${motdText && srv.notes ? '<br>' : ''}${srv.notes ? `Заметка: ${esc(srv.notes)}` : ''}</p></div>` : ''}`;
+      ${kind === 'companion' && (motdText || srv.notes) ? `<div class="srv-card-box" style="margin-top:12px"><h3>${t('Детали сервера', 'Server details')}</h3><p>${motdText ? `MOTD: ${esc(motdText)}` : ''}${motdText && srv.notes ? '<br>' : ''}${srv.notes ? `${t('Заметка:', 'Note:')} ${esc(srv.notes)}` : ''}</p></div>` : ''}`;
   }
 
   function renderSync(srv, inst) {
@@ -546,59 +551,59 @@ export function createServersView(ctx) {
       <div class="srv-toolbar-group">
         ${srvSelectHtml({
           dataAttr: 'data-sync-inst',
-          ariaLabel: 'Сборка для сравнения',
+          ariaLabel: t('Сборка для сравнения', 'Instance to compare'),
           compact: true,
           disabled: !instances.length,
           value: inst?.id || '',
           options: instances.map((i) => ({ value: i.id, label: `${i.name} · ${loaderLabel(i.loader)} ${i.versionId}` })),
         })}
-        <button type="button" class="btn btn-primary btn-sm" data-run-sync ${!inst || syncBusy ? 'disabled' : ''}>${syncBusy ? icon('refresh', 13, 'spin') : icon('refresh', 13)} ${kind === 'companion' ? 'Обновить сверку' : 'Сверить с сервером'}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-run-sync ${!inst || syncBusy ? 'disabled' : ''}>${syncBusy ? icon('refresh', 13, 'spin') : icon('refresh', 13)} ${kind === 'companion' ? t('Обновить сверку', 'Refresh sync') : t('Сверить с сервером', 'Compare with server')}</button>
       </div>
       <div class="srv-toolbar-group">
-        <button type="button" class="btn btn-ghost btn-sm" data-import-manifest ${importBusy ? 'disabled' : ''}>${importBusy ? icon('refresh', 13, 'spin') : icon('download', 13)} Импорт .mrpack / JSON</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-export-json ${!inst || exportJsonBusy ? 'disabled' : ''}>${exportJsonBusy ? icon('refresh', 13, 'spin') : icon('upload', 13)} Экспорт JSON</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-export-zip ${!inst || exportZipBusy ? 'disabled' : ''}>${exportZipBusy ? icon('refresh', 13, 'spin') : icon('archive', 13)} Архив (.zip)</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-import-manifest ${importBusy ? 'disabled' : ''}>${importBusy ? icon('refresh', 13, 'spin') : icon('download', 13)} ${t('Импорт .mrpack / JSON', 'Import .mrpack / JSON')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-export-json ${!inst || exportJsonBusy ? 'disabled' : ''}>${exportJsonBusy ? icon('refresh', 13, 'spin') : icon('upload', 13)} ${t('Экспорт JSON', 'Export JSON')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-export-zip ${!inst || exportZipBusy ? 'disabled' : ''}>${exportZipBusy ? icon('refresh', 13, 'spin') : icon('archive', 13)} ${t('Архив (.zip)', 'Archive (.zip)')}</button>
       </div>
     </div>`;
 
     const paperNotice = isPaperLocal
-      ? `<div class="notice" style="margin-bottom:12px">${icon('info', 16)}<div>У локального сервера <strong>Paper</strong> папка контента — <code>${esc(srv.remoteDir || 'plugins')}</code> (плагины). Обычные клиентские моды из папки <code>mods/</code> туда ставить не нужно.</div></div>`
+      ? `<div class="notice" style="margin-bottom:12px">${icon('info', 16)}<div>${t(`У локального сервера <strong>Paper</strong> папка контента — <code>${esc(srv.remoteDir || 'plugins')}</code> (плагины). Обычные клиентские моды из папки <code>mods/</code> туда ставить не нужно.`, `Your local <strong>Paper</strong> server uses <code>${esc(srv.remoteDir || 'plugins')}</code> (plugins). Regular client mods from <code>mods/</code> should not be placed there.`)}</div></div>`
       : '';
 
     const progressHtml = installTaskId
       ? `<div class="task-panel" data-progress-for="${esc(installTaskId)}" style="margin-bottom:14px">
-          <div class="task-head"><span class="task-stage" data-p-stage>Мод</span><span class="task-percent" data-p-percent>…</span></div>
-          <p class="task-label" data-p-label>Скачиваем недостающие моды на ПК…</p>
+          <div class="task-head"><span class="task-stage" data-p-stage>${t('Мод', 'Mod')}</span><span class="task-percent" data-p-percent>…</span></div>
+          <p class="task-label" data-p-label>${t('Скачиваем недостающие моды на ПК…', 'Downloading missing mods locally…')}</p>
           <div class="task-bar indeterminate" data-p-bar><i data-p-fill style="width:0%"></i></div>
-          <div class="task-foot"><span data-p-foot>Проверка и загрузка с Modrinth</span><span>SHA-1</span></div>
+          <div class="task-foot"><span data-p-foot>${t('Проверка и загрузка с Modrinth', 'Verifying and downloading from Modrinth')}</span><span>SHA-1</span></div>
           <p class="task-error" data-p-error hidden></p>
         </div>`
       : '';
 
     if (!inst) {
-      return `${toolbar}<div class="empty-block">${icon('layers', 18)}<span>Сначала создайте инстанс в разделе «Инстансы», чтобы сверять моды.</span></div>`;
+      return `${toolbar}<div class="empty-block">${icon('layers', 18)}<span>${t('Сначала создайте инстанс в разделе «Инстансы», чтобы сверять моды.', 'Create an instance in “Instances” first to compare mods.')}</span></div>`;
     }
 
     const errBlock = data?.error
-      ? `<div class="notice notice-error" style="margin-bottom:14px">${icon('alert', 16)}<div>${esc(data.error)}</div></div>`
+      ? `<div class="notice notice-error" style="margin-bottom:14px">${icon('alert', 16)}<div>${esc(translateBackendText(data.error))}</div></div>`
       : entry?.error
-        ? `<div class="notice notice-error" style="margin-bottom:14px">${icon('alert', 16)}<div>${esc(entry.error)}</div></div>`
+        ? `<div class="notice notice-error" style="margin-bottom:14px">${icon('alert', 16)}<div>${esc(translateBackendText(entry.error))}</div></div>`
         : '';
 
     if (syncBusy && !diff) {
-      return `${toolbar}${paperNotice}${progressHtml}<div class="empty-block">${icon('refresh', 17, 'spin')}<span>Сравниваем моды сборки «${esc(inst.name)}» с сервером…</span></div>`;
+      return `${toolbar}${paperNotice}${progressHtml}<div class="empty-block">${icon('refresh', 17, 'spin')}<span>${t(`Сравниваем моды сборки «${esc(inst.name)}» с сервером…`, `Comparing mods in “${esc(inst.name)}” with the server…`)}</span></div>`;
     }
 
     if (!diff) {
       return `${toolbar}${paperNotice}${errBlock}${progressHtml}
         <div class="srv-card-box">
-          <h3>${kind === 'companion' ? 'Импортируйте список модов сервера' : 'Сверка ещё не запускалась'}</h3>
+          <h3>${kind === 'companion' ? t('Импортируйте список модов сервера', 'Import the server mod list') : t('Сверка ещё не запускалась', 'Not synced yet')}</h3>
           <p>${kind === 'companion'
-            ? 'Нажмите «Импорт .mrpack / JSON» и выберите файл сборки или <code>helios-server.json</code>, чтобы увидеть, чего не хватает на вашем ПК и на сервере. Клиентские моды вроде Sodium, Iris и Mod Menu отфильтруются автоматически.'
-            : 'Нажмите «Сверить с сервером» — Helios прочитает список <code>.jar</code> на сервере, отсеет клиентские моды и покажет, что скачать на ПК или загрузить на сервер.'}</p>
+            ? t('Нажмите «Импорт .mrpack / JSON» и выберите файл сборки или <code>helios-server.json</code>, чтобы увидеть, чего не хватает на вашем ПК и на сервере. Клиентские моды вроде Sodium, Iris и Mod Menu отфильтруются автоматически.', 'Click “Import .mrpack / JSON” and pick a modpack file or <code>helios-server.json</code> to see what is missing locally and on the server. Client-only mods like Sodium, Iris, and Mod Menu are filtered out automatically.')
+            : t('Нажмите «Сверить с сервером» — Helios прочитает список <code>.jar</code> на сервере, отсеет клиентские моды и покажет, что скачать на ПК или загрузить на сервер.', 'Click “Compare with server” — Helios will read the <code>.jar</code> files on the server, skip client-only mods, and show what to download locally or upload.')}</p>
           ${kind === 'companion' ? `<div class="srv-quick-links">
-            <button type="button" class="btn btn-primary btn-sm" data-import-manifest>${icon('download', 13)} Импорт .mrpack / JSON</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-export-zip>${icon('archive', 13)} Выгрузить серверные моды (.zip)</button>
+            <button type="button" class="btn btn-primary btn-sm" data-import-manifest>${icon('download', 13)} ${t('Импорт .mrpack / JSON', 'Import .mrpack / JSON')}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-export-zip>${icon('archive', 13)} ${t('Выгрузить серверные моды (.zip)', 'Export server mods (.zip)')}</button>
           </div>` : ''}
         </div>`;
     }
@@ -610,21 +615,21 @@ export function createServersView(ctx) {
     const serverMods = manifest?.mods || [];
 
     const summary = `<div class="srv-metrics">
-      <div class="srv-metric is-ok"><span>Совпадают</span><strong>${diff.matchedCount || 0}</strong></div>
-      <div class="srv-metric ${missingClient.length ? 'is-bad' : ''}"><span>Нужно на ПК</span><strong>${missingClient.length}</strong></div>
-      <div class="srv-metric ${missingServer.length ? 'is-warn' : ''}"><span>Нужно на сервер</span><strong>${missingServer.length}</strong></div>
-      <div class="srv-metric"><span>Пропущено (клиент)</span><strong>${skipped.length}</strong></div>
+      <div class="srv-metric is-ok"><span>${t('Совпадают', 'Matched')}</span><strong>${diff.matchedCount || 0}</strong></div>
+      <div class="srv-metric ${missingClient.length ? 'is-bad' : ''}"><span>${t('Нужно на ПК', 'Missing locally')}</span><strong>${missingClient.length}</strong></div>
+      <div class="srv-metric ${missingServer.length ? 'is-warn' : ''}"><span>${t('Нужно на сервер', 'Missing on server')}</span><strong>${missingServer.length}</strong></div>
+      <div class="srv-metric"><span>${t('Пропущено (клиент)', 'Skipped (client)')}</span><strong>${skipped.length}</strong></div>
     </div>`;
 
     const manifestMeta = manifest
-      ? `<p class="field-hint" style="margin:-6px 0 12px">Источник списка сервера: <strong>${esc(manifest.source || 'manifest')}</strong> · ${manifest.mcVersion ? `${esc(manifest.mcVersion)} · ` : ''}обновлён ${esc(fmtDate(manifest.createdAt, { time: true }))} · на ПК ${data.clientCount}, на сервере ${data.serverCount}</p>`
+      ? `<p class="field-hint" style="margin:-6px 0 12px">${t(`Источник списка сервера: <strong>${esc(manifest.source || 'manifest')}</strong> · ${manifest.mcVersion ? `${esc(manifest.mcVersion)} · ` : ''}обновлён ${esc(fmtDate(manifest.createdAt, { time: true }))} · на ПК ${data.clientCount}, на сервере ${data.serverCount}`, `Server list source: <strong>${esc(manifest.source || 'manifest')}</strong> · ${manifest.mcVersion ? `${esc(manifest.mcVersion)} · ` : ''}updated ${esc(fmtDate(manifest.createdAt, { time: true }))} · local ${data.clientCount}, server ${data.serverCount}`)}</p>`
       : '';
 
     const clientGroup = missingClient.length
       ? `<section class="sync-group">
           <div class="sync-group-head">
-            <h3>${icon('download', 15)} Не хватает на вашем ПК (${missingClient.length})</h3>
-            <button type="button" class="btn btn-primary btn-sm" data-install-client-all ${installBusy ? 'disabled' : ''}>${installBusy ? icon('refresh', 13, 'spin') : icon('download', 13)} Скачать недостающие на ПК (${missingClient.length})</button>
+            <h3>${icon('download', 15)} ${t(`Не хватает на вашем ПК (${missingClient.length})`, `Missing locally (${missingClient.length})`)}</h3>
+            <button type="button" class="btn btn-primary btn-sm" data-install-client-all ${installBusy ? 'disabled' : ''}>${installBusy ? icon('refresh', 13, 'spin') : icon('download', 13)} ${t(`Скачать недостающие на ПК (${missingClient.length})`, `Download missing (${missingClient.length})`)}</button>
           </div>
           <div class="sync-list">
             ${missingClient.map((m, idx) => `<div class="sync-row is-client-missing">
@@ -633,8 +638,8 @@ export function createServersView(ctx) {
                 <span>${esc(m.filename)}${m.version ? ` · v${esc(m.version)}` : ''}</span>
               </div>
               <div class="sync-row-actions">
-                <button type="button" class="btn btn-ghost btn-sm" data-install-client-one="${idx}" ${installBusy ? 'disabled' : ''}>${icon('download', 12)} Скачать</button>
-                <button type="button" class="icon-btn" data-ext="${esc(modrinthUrlFor(m))}" title="Открыть на Modrinth">${icon('external', 13)}</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-install-client-one="${idx}" ${installBusy ? 'disabled' : ''}>${icon('download', 12)} ${t('Скачать', 'Download')}</button>
+                <button type="button" class="icon-btn" data-ext="${esc(modrinthUrlFor(m))}" title="${t('Открыть на Modrinth', 'Open on Modrinth')}">${icon('external', 13)}</button>
               </div>
             </div>`).join('')}
           </div>
@@ -644,12 +649,12 @@ export function createServersView(ctx) {
     const serverGroup = missingServer.length
       ? `<section class="sync-group">
           <div class="sync-group-head">
-            <h3>${icon('upload', 15)} Есть на ПК, нет на сервере (${missingServer.length})</h3>
+            <h3>${icon('upload', 15)} ${t(`Есть на ПК, нет на сервере (${missingServer.length})`, `On PC, missing on server (${missingServer.length})`)}</h3>
             <div class="srv-toolbar-group">
               ${uploadable
-                ? `<button type="button" class="btn btn-primary btn-sm" data-upload-server-all ${uploadBusy ? 'disabled' : ''}>${uploadBusy ? icon('refresh', 13, 'spin') : icon('upload', 13)} Установить на сервер (${missingServer.length})</button>`
-                : `<button type="button" class="btn btn-ghost btn-sm" data-copy-missing-server>${icon('copy', 13)} Скопировать список</button>
-                   <button type="button" class="btn btn-primary btn-sm" data-export-zip ${exportZipBusy ? 'disabled' : ''}>${icon('archive', 13)} Архив (.zip)</button>`}
+                ? `<button type="button" class="btn btn-primary btn-sm" data-upload-server-all ${uploadBusy ? 'disabled' : ''}>${uploadBusy ? icon('refresh', 13, 'spin') : icon('upload', 13)} ${t(`Установить на сервер (${missingServer.length})`, `Upload to server (${missingServer.length})`)}</button>`
+                : `<button type="button" class="btn btn-ghost btn-sm" data-copy-missing-server>${icon('copy', 13)} ${t('Скопировать список', 'Copy list')}</button>
+                   <button type="button" class="btn btn-primary btn-sm" data-export-zip ${exportZipBusy ? 'disabled' : ''}>${icon('archive', 13)} ${t('Архив (.zip)', 'Archive (.zip)')}</button>`}
             </div>
           </div>
           <div class="sync-list">
@@ -660,7 +665,7 @@ export function createServersView(ctx) {
               </div>
               <div class="sync-row-actions">
                 ${uploadable
-                  ? `<button type="button" class="btn btn-ghost btn-sm" data-upload-server-one="${idx}" ${uploadBusy ? 'disabled' : ''}>${icon('upload', 12)} Загрузить</button>`
+                  ? `<button type="button" class="btn btn-ghost btn-sm" data-upload-server-one="${idx}" ${uploadBusy ? 'disabled' : ''}>${icon('upload', 12)} ${t('Загрузить', 'Upload')}</button>`
                   : `<button type="button" class="btn btn-quiet btn-sm" data-ext="${esc(modrinthUrlFor(m))}">${icon('external', 12)} Modrinth</button>`}
               </div>
             </div>`).join('')}
@@ -671,19 +676,19 @@ export function createServersView(ctx) {
     const mismatchGroup = mismatches.length
       ? `<section class="sync-group">
           <div class="sync-group-head">
-            <h3>${icon('alert', 15)} Отличаются версии (${mismatches.length})</h3>
+            <h3>${icon('alert', 15)} ${t(`Отличаются версии (${mismatches.length})`, `Version mismatches (${mismatches.length})`)}</h3>
           </div>
           <div class="sync-list">
             ${mismatches.map((mm, idx) => `<div class="sync-row is-mismatch">
               <div class="sync-row-body">
                 <strong>${esc(mm.title || mm.key)}</strong>
-                <span>ПК: ${esc(mm.client?.version || mm.client?.filename)} → Сервер: ${esc(mm.server?.version || mm.server?.filename)}</span>
+                <span>${t(`ПК: ${esc(mm.client?.version || mm.client?.filename)} → Сервер: ${esc(mm.server?.version || mm.server?.filename)}`, `Local: ${esc(mm.client?.version || mm.client?.filename)} → Server: ${esc(mm.server?.version || mm.server?.filename)}`)}</span>
               </div>
               <div class="sync-row-actions">
-                <button type="button" class="btn btn-ghost btn-sm" data-install-mismatch-client="${idx}" ${installBusy ? 'disabled' : ''}>На ПК</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-install-mismatch-client="${idx}" ${installBusy ? 'disabled' : ''}>${t('На ПК', 'To PC')}</button>
                 ${uploadable
-                  ? `<button type="button" class="btn btn-ghost btn-sm" data-upload-mismatch-server="${idx}" ${uploadBusy ? 'disabled' : ''}>На сервер</button>`
-                  : `<button type="button" class="icon-btn" data-ext="${esc(modrinthUrlFor(mm.server || mm.client))}" title="Открыть на Modrinth">${icon('external', 13)}</button>`}
+                  ? `<button type="button" class="btn btn-ghost btn-sm" data-upload-mismatch-server="${idx}" ${uploadBusy ? 'disabled' : ''}>${t('На сервер', 'To server')}</button>`
+                  : `<button type="button" class="icon-btn" data-ext="${esc(modrinthUrlFor(mm.server || mm.client))}" title="${t('Открыть на Modrinth', 'Open on Modrinth')}">${icon('external', 13)}</button>`}
               </div>
             </div>`).join('')}
           </div>
@@ -691,17 +696,17 @@ export function createServersView(ctx) {
       : '';
 
     const allGood = !missingClient.length && !missingServer.length && !mismatches.length
-      ? `<div class="notice" style="margin-top:12px">${icon('check', 16)}<div><strong>Сборки синхронизированы.</strong> Серверные моды совпадают — клиентские моды учтены и пропущены.</div></div>`
+      ? `<div class="notice" style="margin-top:12px">${icon('check', 16)}<div>${t('<strong>Сборки синхронизированы.</strong> Серверные моды совпадают — клиентские моды учтены и пропущены.', '<strong>In sync.</strong> Server mods match — client-only mods are accounted for and skipped.')}</div></div>`
       : '';
 
     const skippedDetails = skipped.length
       ? `<details class="sync-skipped">
-          <summary>Пропущено клиентских модов (${skipped.length}) — они не нужны на сервере</summary>
+          <summary>${t(`Пропущено клиентских модов (${skipped.length}) — они не нужны на сервере`, `Skipped ${skipped.length} client-only ${tp(skipped.length, ['мод', 'мода', 'модов'], 'mod', 'mods')} — not needed on the server`)}</summary>
           <div class="sync-list" style="margin-top:8px">
             ${skipped.map((m) => `<div class="sync-row">
               <div class="sync-row-body">
                 <strong>${esc(m.title || m.slug || m.filename)}</strong>
-                <span>${esc(m.clientOnlyReason || 'клиентский мод')} · ${esc(m.filename)}</span>
+                <span>${esc(m.clientOnlyReason ? translateBackendText(m.clientOnlyReason) : t('клиентский мод', 'client-only mod'))} · ${esc(m.filename)}</span>
               </div>
             </div>`).join('')}
           </div>
@@ -710,7 +715,7 @@ export function createServersView(ctx) {
 
     const remoteFilesDetails = uploadable && serverMods.length
       ? `<details class="sync-skipped">
-          <summary>Файлы на сервере в папке <code>${esc(srv.remoteDir || (isPaperLocal ? 'plugins' : 'mods'))}</code> (${serverMods.length})</summary>
+          <summary>${t(`Файлы на сервере в папке <code>${esc(srv.remoteDir || (isPaperLocal ? 'plugins' : 'mods'))}</code> (${serverMods.length})`, `Files on server in <code>${esc(srv.remoteDir || (isPaperLocal ? 'plugins' : 'mods'))}</code> (${serverMods.length})`)}</summary>
           <div class="sync-list" style="margin-top:8px">
             ${serverMods.map((m) => `<div class="sync-row">
               <div class="sync-row-body">
@@ -718,7 +723,7 @@ export function createServersView(ctx) {
                 <span>${esc(m.slug || m.title || '')}</span>
               </div>
               <div class="sync-row-actions">
-                <button type="button" class="icon-btn" data-del-remote-mod="${esc(m.filename)}" title="Удалить файл с сервера">${icon('trash', 13)}</button>
+                <button type="button" class="icon-btn" data-del-remote-mod="${esc(m.filename)}" title="${t('Удалить файл с сервера', 'Remove file from server')}">${icon('trash', 13)}</button>
               </div>
             </div>`).join('')}
           </div>
@@ -740,21 +745,21 @@ export function createServersView(ctx) {
 
     return `<div class="srv-toolbar">
       <div class="srv-toolbar-group">
-        <span class="field-hint">${kind === 'local' ? 'Поток stdout / stderr локального сервера' : 'Последний журнал сервера (latest.log)'}</span>
+        <span class="field-hint">${kind === 'local' ? t('Поток stdout / stderr локального сервера', 'Local server stdout / stderr stream') : t('Последний журнал сервера (latest.log)', 'Latest server log (latest.log)')}</span>
       </div>
       <div class="srv-toolbar-group">
-        <button type="button" class="btn btn-ghost btn-sm" data-read-log ${logBusy ? 'disabled' : ''}>${logBusy ? icon('refresh', 13, 'spin') : icon('refresh', 13)} Обновить лог</button>
-        <button type="button" class="btn btn-quiet btn-sm" data-copy-log ${!text ? 'disabled' : ''}>${icon('copy', 13)} Копировать</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-read-log ${logBusy ? 'disabled' : ''}>${logBusy ? icon('refresh', 13, 'spin') : icon('refresh', 13)} ${t('Обновить лог', 'Refresh log')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-copy-log ${!text ? 'disabled' : ''}>${icon('copy', 13)} ${t('Копировать', 'Copy')}</button>
       </div>
     </div>
-    ${fetched?.error ? `<div class="notice notice-error" style="margin-bottom:10px">${icon('alert', 15)}<div>${esc(fetched.error)}</div></div>` : ''}
-    <pre class="srv-console" data-srv-console="${esc(srv.id)}" aria-label="Консоль сервера">${text ? esc(text) : (logBusy ? 'Загружаем лог…' : 'Пока пусто. Запустите сервер или нажмите «Обновить лог».')}</pre>
+    ${fetched?.error ? `<div class="notice notice-error" style="margin-bottom:10px">${icon('alert', 15)}<div>${esc(translateBackendText(fetched.error))}</div></div>` : ''}
+    <pre class="srv-console" data-srv-console="${esc(srv.id)}" aria-label="${t('Консоль сервера', 'Server console')}">${text ? esc(text) : (logBusy ? t('Загружаем лог…', 'Loading log…') : t('Пока пусто. Запустите сервер или нажмите «Обновить лог».', 'Empty so far. Start the server or click “Refresh log”.'))}</pre>
     <form class="srv-cmd-row" data-cmd-form>
-      <input class="input" id="srv-cmd-input" maxlength="512" placeholder="Введите команду без слеша, например: list" autocomplete="off" spellcheck="false">
-      <button type="submit" class="btn btn-primary btn-sm" ${cmdBusy ? 'disabled' : ''}>${cmdBusy ? icon('refresh', 13, 'spin') : icon('arrowRight', 13)} Отправить</button>
+      <input class="input" id="srv-cmd-input" maxlength="512" placeholder="${t('Введите команду без слеша, например: list', 'Enter a command without a slash, e.g., list')}" autocomplete="off" spellcheck="false">
+      <button type="submit" class="btn btn-primary btn-sm" ${cmdBusy ? 'disabled' : ''}>${cmdBusy ? icon('refresh', 13, 'spin') : icon('arrowRight', 13)} ${t('Отправить', 'Send')}</button>
     </form>
     <div class="srv-cmd-pills">
-      ${QUICK_CMDS.map((q) => `<button type="button" class="srv-filter-pill" data-quick-cmd="${esc(q.cmd)}">${esc(q.label)}</button>`).join('')}
+      ${getQuickCmds().map((q) => `<button type="button" class="srv-filter-pill" data-quick-cmd="${esc(q.cmd)}">${esc(q.label)}</button>`).join('')}
     </div>`;
   }
 
@@ -768,89 +773,89 @@ export function createServersView(ctx) {
     const savePropsBusy = busy.has(`props:${srv.id}`);
 
     const connCard = `<div class="srv-card-box">
-      <h3>Подключение (${esc(km.label)})</h3>
-      <p>Адрес: <strong>${esc(srv.address)}</strong>${srv.remoteId ? ` · ID: <code>${esc(srv.remoteId)}</code>` : ''}${srv.panelUrl ? ` · ${esc(srv.panelUrl)}` : ''}${srv.hasToken ? ' · API-ключ сохранён (DPAPI)' : ''}</p>
+      <h3>${t(`Подключение (${esc(km.label)})`, `Connection (${esc(km.label)})`)}</h3>
+      <p>${t('Адрес:', 'Address:')} <strong>${esc(srv.address)}</strong>${srv.remoteId ? ` · ID: <code>${esc(srv.remoteId)}</code>` : ''}${srv.panelUrl ? ` · ${esc(srv.panelUrl)}` : ''}${srv.hasToken ? t(' · API-ключ сохранён (DPAPI)', ' · API key saved (DPAPI)') : ''}</p>
       ${srv.sftpHost ? `<p style="margin-top:4px">SFTP: <code>${esc(srv.sftpUser || '')}@${esc(srv.sftpHost)}:${esc(srv.sftpPort || 22)}/${esc(srv.remoteDir || 'mods')}</code></p>` : ''}
-      ${srv.localModsDir ? `<p style="margin-top:4px">Папка: <code>${esc(srv.localModsDir)}</code></p>` : ''}
+      ${srv.localModsDir ? `<p style="margin-top:4px">${t('Папка:', 'Folder:')} <code>${esc(srv.localModsDir)}</code></p>` : ''}
       <div class="srv-quick-links">
-        <button type="button" class="btn btn-ghost btn-sm" data-edit-srv>${icon('edit', 13)} Изменить настройки</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-edit-srv>${icon('edit', 13)} ${t('Изменить настройки', 'Edit settings')}</button>
       </div>
     </div>`;
 
     let localCard = '';
     if (kind === 'local') {
       if (lEntry?.loading && !lInfo) {
-        localCard = `<div class="srv-card-box" style="margin-top:12px"><p>${icon('refresh', 13, 'spin')} Читаем конфигурацию локального сервера…</p></div>`;
+        localCard = `<div class="srv-card-box" style="margin-top:12px"><p>${icon('refresh', 13, 'spin')} ${t('Читаем конфигурацию локального сервера…', 'Reading local server configuration…')}</p></div>`;
       } else if (lInfo) {
         const p = lInfo.properties || {};
         localCard = `<div class="srv-card-box" style="margin-top:12px">
-          <h3>Подготовка ядра (${esc((srv.localSoftware || 'fabric').toUpperCase())} · ${esc(srv.localMcVersion || '1.21.1')})</h3>
-          <p>server.jar: <strong>${lInfo.jarReady ? 'готов' : 'не скачан'}</strong> · EULA: <strong>${lInfo.eulaAccepted ? 'принята' : 'не принята'}</strong> · Память: <strong>${esc(srv.localMemoryMb || 2048)} МБ</strong></p>
-          <p class="field-hint" style="margin-top:4px">Папка: <code>${esc(lInfo.dir)}</code></p>
+          <h3>${t(`Подготовка ядра (${esc((srv.localSoftware || 'fabric').toUpperCase())} · ${esc(srv.localMcVersion || '1.21.1')})`, `Server setup (${esc((srv.localSoftware || 'fabric').toUpperCase())} · ${esc(srv.localMcVersion || '1.21.1')})`)}</h3>
+          <p>${t(`server.jar: <strong>${lInfo.jarReady ? 'готов' : 'не скачан'}</strong> · EULA: <strong>${lInfo.eulaAccepted ? 'принята' : 'не принята'}</strong> · Память: <strong>${esc(srv.localMemoryMb || 2048)} МБ</strong>`, `server.jar: <strong>${lInfo.jarReady ? 'ready' : 'not downloaded'}</strong> · EULA: <strong>${lInfo.eulaAccepted ? 'accepted' : 'not accepted'}</strong> · Memory: <strong>${esc(srv.localMemoryMb || 2048)} MB</strong>`)}</p>
+          <p class="field-hint" style="margin-top:4px">${t('Папка:', 'Folder:')} <code>${esc(lInfo.dir)}</code></p>
           <div class="srv-quick-links">
-            <button type="button" class="btn btn-primary btn-sm" data-local-prepare ${prepBusy ? 'disabled' : ''}>${prepBusy ? icon('refresh', 13, 'spin') : icon('download', 13)} ${lInfo.jarReady ? 'Перекачать ядро' : 'Подготовить ядро'}</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-local-backup ${backupBusy ? 'disabled' : ''}>${backupBusy ? icon('refresh', 13, 'spin') : icon('archive', 13)} Бэкап мира (.zip)</button>
-            <button type="button" class="btn btn-quiet btn-sm" data-local-folder>${icon('folder', 13)} Открыть папку</button>
+            <button type="button" class="btn btn-primary btn-sm" data-local-prepare ${prepBusy ? 'disabled' : ''}>${prepBusy ? icon('refresh', 13, 'spin') : icon('download', 13)} ${lInfo.jarReady ? t('Перекачать ядро', 'Re-download server') : t('Подготовить ядро', 'Prepare server')}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-local-backup ${backupBusy ? 'disabled' : ''}>${backupBusy ? icon('refresh', 13, 'spin') : icon('archive', 13)} ${t('Бэкап мира (.zip)', 'Backup world (.zip)')}</button>
+            <button type="button" class="btn btn-quiet btn-sm" data-local-folder>${icon('folder', 13)} ${t('Открыть папку', 'Open folder')}</button>
           </div>
-          <label class="checkbox-row" style="margin-top:10px"><input type="checkbox" id="local-eula-check"${lInfo.eulaAccepted ? ' checked' : ''}> Я принимаю <button type="button" class="link-btn" data-ext="https://aka.ms/MinecraftEULA">Minecraft EULA</button></label>
+          <label class="checkbox-row" style="margin-top:10px"><input type="checkbox" id="local-eula-check"${lInfo.eulaAccepted ? ' checked' : ''}> ${t('Я принимаю', 'I accept the')} <button type="button" class="link-btn" data-ext="https://aka.ms/MinecraftEULA">Minecraft EULA</button></label>
         </div>
         <form class="srv-card-box" style="margin-top:12px" data-props-form>
           <h3>server.properties</h3>
           <div class="srv-props-grid">
             <div class="field field-full">
-              <label class="field-label" for="prop-motd">Описание сервера (MOTD)</label>
+              <label class="field-label" for="prop-motd">${t('Описание сервера (MOTD)', 'Server description (MOTD)')}</label>
               <input class="input" id="prop-motd" maxlength="120" value="${esc(p.motd || '')}">
             </div>
             <div class="field">
-              <label class="field-label" for="prop-port">Порт</label>
+              <label class="field-label" for="prop-port">${t('Порт', 'Port')}</label>
               <input class="input" id="prop-port" type="number" min="1" max="65535" value="${esc(p.serverPort || 25565)}">
             </div>
             <div class="field">
-              <label class="field-label" for="prop-max">Максимум игроков</label>
+              <label class="field-label" for="prop-max">${t('Максимум игроков', 'Max players')}</label>
               <input class="input" id="prop-max" type="number" min="1" max="500" value="${esc(p.maxPlayers || 10)}">
             </div>
             <div class="field">
-              <label class="field-label" for="prop-diff">Сложность</label>
+              <label class="field-label" for="prop-diff">${t('Сложность', 'Difficulty')}</label>
               ${srvSelectHtml({
                 id: 'prop-diff',
-                ariaLabel: 'Сложность',
+                ariaLabel: t('Сложность', 'Difficulty'),
                 value: p.difficulty || 'normal',
-                options: [['peaceful', 'Мирная'], ['easy', 'Лёгкая'], ['normal', 'Нормальная'], ['hard', 'Сложная']].map(([value, label]) => ({ value, label })),
+                options: [['peaceful', t('Мирная', 'Peaceful')], ['easy', t('Лёгкая', 'Easy')], ['normal', t('Нормальная', 'Normal')], ['hard', t('Сложная', 'Hard')]].map(([value, label]) => ({ value, label })),
               })}
             </div>
             <div class="field">
-              <label class="field-label" for="prop-mode">Режим игры</label>
+              <label class="field-label" for="prop-mode">${t('Режим игры', 'Game mode')}</label>
               ${srvSelectHtml({
                 id: 'prop-mode',
-                ariaLabel: 'Режим игры',
+                ariaLabel: t('Режим игры', 'Game mode'),
                 value: p.gamemode || 'survival',
-                options: [['survival', 'Выживание'], ['creative', 'Творчество'], ['adventure', 'Приключение'], ['spectator', 'Наблюдение']].map(([value, label]) => ({ value, label })),
+                options: [['survival', t('Выживание', 'Survival')], ['creative', t('Творчество', 'Creative')], ['adventure', t('Приключение', 'Adventure')], ['spectator', t('Наблюдение', 'Spectator')]].map(([value, label]) => ({ value, label })),
               })}
             </div>
             <div class="field">
-              <label class="field-label" for="prop-view">Дальность прорисовки</label>
+              <label class="field-label" for="prop-view">${t('Дальность прорисовки', 'View distance')}</label>
               <input class="input" id="prop-view" type="number" min="2" max="32" value="${esc(p.viewDistance || 10)}">
             </div>
             <div class="field">
-              <label class="field-label" for="prop-world">Имя папки мира</label>
+              <label class="field-label" for="prop-world">${t('Имя папки мира', 'World folder name')}</label>
               <input class="input" id="prop-world" maxlength="48" value="${esc(p.levelName || 'world')}">
             </div>
           </div>
           <div style="display:flex;gap:16px;flex-wrap:wrap;margin:12px 0">
-            <label class="checkbox-row"><input type="checkbox" id="prop-online"${p.onlineMode ? ' checked' : ''}> Лицензионная проверка (online-mode)</label>
+            <label class="checkbox-row"><input type="checkbox" id="prop-online"${p.onlineMode ? ' checked' : ''}> ${t('Лицензионная проверка (online-mode)', 'Online authentication (online-mode)')}</label>
             <label class="checkbox-row"><input type="checkbox" id="prop-pvp"${p.pvp ? ' checked' : ''}> PvP</label>
-            <label class="checkbox-row"><input type="checkbox" id="prop-wl"${p.whiteList ? ' checked' : ''}> Белый список</label>
+            <label class="checkbox-row"><input type="checkbox" id="prop-wl"${p.whiteList ? ' checked' : ''}> ${t('Белый список', 'Whitelist')}</label>
           </div>
-          <button type="submit" class="btn btn-primary btn-sm" ${savePropsBusy ? 'disabled' : ''}>${savePropsBusy ? icon('refresh', 13, 'spin') : icon('check', 13)} Сохранить server.properties</button>
+          <button type="submit" class="btn btn-primary btn-sm" ${savePropsBusy ? 'disabled' : ''}>${savePropsBusy ? icon('refresh', 13, 'spin') : icon('check', 13)} ${t('Сохранить server.properties', 'Save server.properties')}</button>
         </form>`;
       }
     }
 
     const dangerCard = `<div class="srv-card-box" style="margin-top:12px">
-      <h3>Удаление</h3>
-      <p>Удалит карточку сервера, сохранённый DPAPI-ключ и кеш манифеста. Папки локального сервера на диске останутся нетронутыми.</p>
+      <h3>${t('Удаление', 'Delete')}</h3>
+      <p>${t('Удалит карточку сервера, сохранённый DPAPI-ключ и кеш манифеста. Папки локального сервера на диске останутся нетронутыми.', 'Removes the server card, saved DPAPI key, and manifest cache. Local server folders on disk will remain untouched.')}</p>
       <div class="srv-quick-links">
-        <button type="button" class="btn btn-ghost btn-sm" data-del-srv>${icon('trash', 13)} Удалить сервер</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-del-srv>${icon('trash', 13)} ${t('Удалить сервер', 'Delete server')}</button>
       </div>
     </div>`;
 
@@ -869,10 +874,10 @@ export function createServersView(ctx) {
     const syncAlertCount = diff ? (diff.missingOnClient?.length || 0) + (diff.missingOnServer?.length || 0) + (diff.versionMismatches?.length || 0) : 0;
 
     const tabs = [
-      ['overview', 'Обзор', 'monitor'],
-      ['sync', syncAlertCount ? `Моды (${syncAlertCount})` : 'Моды и сверка', 'layers'],
-      ...(supportsRemoteApi(srv.kind || 'companion') ? [['console', 'Консоль', 'log']] : []),
-      ['settings', 'Настройки', 'settings'],
+      ['overview', t('Обзор', 'Overview'), 'monitor'],
+      ['sync', syncAlertCount ? t(`Моды (${syncAlertCount})`, `Mods (${syncAlertCount})`) : t('Моды и сверка', 'Mods & sync'), 'layers'],
+      ...(supportsRemoteApi(srv.kind || 'companion') ? [['console', t('Консоль', 'Console'), 'log']] : []),
+      ['settings', t('Настройки', 'Settings'), 'settings'],
     ];
 
     const bodyHtml = tab === 'sync'
@@ -901,12 +906,12 @@ export function createServersView(ctx) {
           </div>
         </div>
         <div class="srv-hero-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-join-srv ${!inst ? 'disabled' : ''}>${icon('play', 13)} Войти в игру</button>
-          <button type="button" class="icon-btn" data-copy-addr title="Скопировать адрес">${icon('copy', 14)}</button>
-          <button type="button" class="icon-btn" data-edit-srv title="Настройки подключения">${icon('edit', 14)}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-join-srv ${!inst ? 'disabled' : ''}>${icon('play', 13)} ${t('Войти в игру', 'Join game')}</button>
+          <button type="button" class="icon-btn" data-copy-addr title="${t('Скопировать адрес', 'Copy address')}">${icon('copy', 14)}</button>
+          <button type="button" class="icon-btn" data-edit-srv title="${t('Настройки подключения', 'Connection settings')}">${icon('edit', 14)}</button>
         </div>
       </header>
-      <nav class="srv-tabs" aria-label="Разделы сервера">
+      <nav class="srv-tabs" aria-label="${t('Разделы сервера', 'Server sections')}">
         ${tabs.map(([id, label, ic]) => `<button type="button" class="srv-tab${tab === id ? ' is-active' : ''}" data-tab="${id}">${icon(ic, 14)} ${esc(label)}</button>`).join('')}
       </nav>
       <div class="srv-tab-body">${bodyHtml}</div>`;
@@ -920,24 +925,24 @@ export function createServersView(ctx) {
     return `<div class="view servers-hub">
       <header class="view-head reveal" style="--i:0">
         <div>
-          <h1>Серверы</h1>
-          <p>Aternos, exaroton, Pterodactyl, SFTP и локальные миры — пинг, проверка модов до входа и консоль.</p>
+          <h1>${t('Серверы', 'Servers')}</h1>
+          <p>${t('Aternos, exaroton, Pterodactyl, SFTP и локальные миры — пинг, проверка модов до входа и консоль.', 'Aternos, exaroton, Pterodactyl, SFTP, and local worlds — ping, pre-join mod checks, and console.')}</p>
         </div>
         <div class="view-head-actions">
-          ${all.length ? `<button type="button" class="btn btn-quiet btn-sm" data-ping-all>${icon('refresh', 13)} Проверить все</button>` : ''}
-          <button type="button" class="btn btn-ghost btn-sm" data-add-local>${icon('drive', 13)} Локальный сервер</button>
-          <button type="button" class="btn btn-primary btn-sm" data-add-srv>${icon('plus', 14)} Добавить сервер</button>
+          ${all.length ? `<button type="button" class="btn btn-quiet btn-sm" data-ping-all>${icon('refresh', 13)} ${t('Проверить все', 'Ping all')}</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" data-add-local>${icon('drive', 13)} ${t('Локальный сервер', 'Local server')}</button>
+          <button type="button" class="btn btn-primary btn-sm" data-add-srv>${icon('plus', 14)} ${t('Добавить сервер', 'Add server')}</button>
         </div>
       </header>
-      ${all.length ? `<div class="srv-filters reveal" style="--i:1" role="tablist" aria-label="Фильтр серверов">
-        ${FILTERS.map((f) => {
+      ${all.length ? `<div class="srv-filters reveal" style="--i:1" role="tablist" aria-label="${t('Фильтр серверов', 'Server filter')}">
+        ${getFilters().map((f) => {
           const count = all.filter((s) => matchesFilter(s, f.id)).length;
           return `<button type="button" class="srv-filter-pill${activeFilter === f.id ? ' is-active' : ''}" data-filter="${f.id}">${esc(f.label)}${count ? ` · ${count}` : ''}</button>`;
         }).join('')}
       </div>` : ''}
       ${list.length && sel
         ? `<div class="srv-layout">
-            <aside class="srv-list" data-srv-list aria-label="Список серверов">${renderServerList(list, sel.id)}</aside>
+            <aside class="srv-list" data-srv-list aria-label="${t('Список серверов', 'Server list')}">${renderServerList(list, sel.id)}</aside>
             <section class="srv-panel" data-srv-detail>${renderDetail(sel)}</section>
           </div>`
         : renderEmptyState(all.length > 0)}
@@ -952,7 +957,7 @@ export function createServersView(ctx) {
           const res = await ctx.api.invoke('ping_server', { address: srv.address });
           ctx.state.serverPings.set(srv.address, res);
         } catch {
-          ctx.state.serverPings.set(srv.address, { address: srv.address, online: false, error: 'ошибка опроса' });
+          ctx.state.serverPings.set(srv.address, { address: srv.address, online: false, error: t('ошибка опроса', 'ping failed') });
         }
       })
     );
@@ -963,7 +968,7 @@ export function createServersView(ctx) {
     if (!srv) return;
     const p = ctx.api.invoke('ping_server', { address: srv.address })
       .then((res) => ctx.state.serverPings.set(srv.address, res))
-      .catch(() => ctx.state.serverPings.set(srv.address, { address: srv.address, online: false, error: 'ошибка опроса' }));
+      .catch(() => ctx.state.serverPings.set(srv.address, { address: srv.address, online: false, error: t('ошибка опроса', 'ping failed') }));
 
     if (supportsRemoteApi(srv.kind || 'companion')) {
       remoteStatuses.set(srv.id, { ...(remoteStatuses.get(srv.id) || {}), loading: true, error: null });
@@ -1081,9 +1086,9 @@ export function createServersView(ctx) {
       busy.delete(`pf-fix:${srv.id}`);
     }
     if (failed.length) {
-      toast(`Исправлено: ${ok} из ${items.length}. Проблема: ${failed[0]}`, ok ? 'info' : 'error', 7200);
+      toast(t(`Исправлено: ${ok} из ${items.length}. Проблема: ${failed[0]}`, `Fixed ${ok} of ${items.length}. Issue: ${failed[0]}`), ok ? 'info' : 'error', 7200);
     } else {
-      toast(`Готово! Все моды и версии подобраны (${ok}).`, 'success', 5200);
+      toast(t(`Готово! Все моды и версии подобраны (${ok}).`, `Done! All mods and versions matched (${ok}).`), 'success', 5200);
     }
     await runPreflight(srv, inst);
     return { ok, failed };
@@ -1099,26 +1104,26 @@ export function createServersView(ctx) {
       labelledBy: 'pf-gate-title',
       html: `<header class="modal-head">
           <div>
-            <h2 id="pf-gate-title" class="modal-title">${esc(report.headline)}</h2>
-            <p class="modal-sub">Сервер «${esc(srv.name)}» · сборка «${esc(inst.name)}»</p>
+            <h2 id="pf-gate-title" class="modal-title">${esc(translateBackendText(report.headline))}</h2>
+            <p class="modal-sub">${t(`Сервер «${esc(srv.name)}» · сборка «${esc(inst.name)}»`, `Server “${esc(srv.name)}” · instance “${esc(inst.name)}”`)}</p>
           </div>
-          <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+          <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
         </header>
         <div class="modal-body">
-          <p class="crash-summary">${esc(report.detail)}</p>
+          <p class="crash-summary">${esc(translateBackendText(report.detail))}</p>
           ${items.length ? `<div class="srv-pf-list is-modal">${items.map((it) => `<div class="srv-pf-row">
             <span class="srv-pf-dot ${it.required ? 'is-req' : ''}" aria-hidden="true"></span>
             <strong>${esc(it.title || it.slug)}</strong>
             <span>${it.kind === 'missing'
-              ? (it.targetVersion ? `нет на ПК → ${esc(it.targetVersion)}` : 'нет на ПК')
-              : `у вас ${esc(it.clientVersion || '?')} → сервер ${esc(it.targetVersion || '?')}`}</span>
+              ? (it.targetVersion ? t(`нет на ПК → ${esc(it.targetVersion)}`, `missing locally → ${esc(it.targetVersion)}`) : t('нет на ПК', 'missing locally'))
+              : t(`у вас ${esc(it.clientVersion || '?')} → сервер ${esc(it.targetVersion || '?')}`, `you have ${esc(it.clientVersion || '?')} → server ${esc(it.targetVersion || '?')}`)}</span>
           </div>`).join('')}</div>` : ''}
         </div>
         <footer class="modal-foot">
-          <button type="button" class="btn btn-quiet btn-sm" data-pf-force-join>Всё равно войти</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-pf-force-join>${t('Всё равно войти', 'Join anyway')}</button>
           ${report.status === 'issues' && items.length
-            ? `<button type="button" class="btn btn-primary btn-sm" data-pf-modal-fix>${icon('zap', 13)} Исправить автоматически (${items.length})</button>`
-            : `<button type="button" class="btn btn-primary btn-sm" data-close>Понятно</button>`}
+            ? `<button type="button" class="btn btn-primary btn-sm" data-pf-modal-fix>${icon('zap', 13)} ${t(`Исправить автоматически (${items.length})`, `Auto-fix (${items.length})`)}</button>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-close>${t('Понятно', 'Got it')}</button>`}
         </footer>`,
     });
     modal.el.addEventListener('click', async (event) => {
@@ -1131,7 +1136,7 @@ export function createServersView(ctx) {
       const fixBtn = event.target.closest('[data-pf-modal-fix]');
       if (fixBtn) {
         fixBtn.disabled = true;
-        fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} Исправляем…`;
+        fixBtn.innerHTML = `${icon('refresh', 13, 'spin')} ${t('Исправляем…', 'Fixing…')}`;
         modal.setLocked?.(true);
         let outcome = null;
         try {
@@ -1193,9 +1198,10 @@ export function createServersView(ctx) {
         kickFixOk.set(kickKey, okCount);
       }
       if (failCount) {
-        toast(`Установлено: ${okCount}. Не найдено/ошибка: ${failCount} (${res.failed[0]}).`, okCount ? 'info' : 'error', 7000);
+        toast(t(`Установлено: ${okCount}. Не найдено/ошибка: ${failCount} (${translateBackendText(res.failed[0])}).`, `Installed: ${okCount}. Not found/failed: ${failCount} (${translateBackendText(res.failed[0])}).`), okCount ? 'info' : 'error', 7000);
       } else {
-        toast(`Установлено на ПК: ${okCount} ${plural(okCount, ['мод', 'мода', 'модов'])}.`, 'success', 4500);
+        const modWord = tp(okCount, ['мод', 'мода', 'модов'], 'mod', 'mods');
+        toast(t(`Установлено на ПК: ${okCount} ${modWord}.`, `Installed locally: ${okCount} ${modWord}.`), 'success', 4500);
       }
       if (!fromKick || srv.kind !== 'companion' || srv.cachedManifestAt) {
         await runSync(srv, srv.kind === 'companion' ? 'cached' : 'auto');
@@ -1230,9 +1236,10 @@ export function createServersView(ctx) {
       const okCount = res?.ok?.length || 0;
       const failCount = res?.failed?.length || 0;
       if (failCount) {
-        toast(`Загружено: ${okCount}. Ошибка: ${failCount} (${res.failed[0]}).`, okCount ? 'info' : 'error', 7000);
+        toast(t(`Загружено: ${okCount}. Ошибка: ${failCount} (${translateBackendText(res.failed[0])}).`, `Uploaded: ${okCount}. Failed: ${failCount} (${translateBackendText(res.failed[0])}).`), okCount ? 'info' : 'error', 7000);
       } else {
-        toast(`Загружено на сервер: ${okCount} ${plural(okCount, ['мод', 'мода', 'модов'])}.`, 'success', 4500);
+        const modWord = tp(okCount, ['мод', 'мода', 'модов'], 'mod', 'mods');
+        toast(t(`Загружено на сервер: ${okCount} ${modWord}.`, `Uploaded to server: ${okCount} ${modWord}.`), 'success', 4500);
       }
       await runSync(srv, 'auto');
     } catch (e) {
@@ -1266,12 +1273,12 @@ export function createServersView(ctx) {
         const input = aternosForm.querySelector('[data-aternos-paste-input]');
         const addr = extractServerAddressFromText(input?.value || '');
         if (!addr) {
-          toast('Не удалось найти адрес сервера. Вставьте строку вида spookfish.aternos.host:27552 или весь текст с экрана.', 'error', 5200);
+          toast(t('Не удалось найти адрес сервера. Вставьте строку вида spookfish.aternos.host:27552 или весь текст с экрана.', 'Could not find a server address. Paste something like spookfish.aternos.host:27552 or the full text from the screen.'), 'error', 5200);
           input?.focus();
           return;
         }
         await ctx.activateInstance(inst.id, false);
-        toast(`Подключаемся к ${addr}…`, 'info', 3000);
+        toast(t(`Подключаемся к ${addr}…`, `Connecting to ${addr}…`), 'info', 3000);
         void ctx.launchInstance(inst.id, { quickPlayServer: addr });
         return;
       }
@@ -1287,7 +1294,7 @@ export function createServersView(ctx) {
         patchPanelOnly();
         try {
           await ctx.api.invoke('server_send_command', { serverId: srv.id, command: cmd });
-          toast(`Отправлено: ${cmd}`, 'success', 2400);
+          toast(t(`Отправлено: ${cmd}`, `Sent: ${cmd}`), 'success', 2400);
           if (input) input.value = '';
           if (srv.kind === 'local' && ctx.state.serverLogs) {
             const arr = ctx.state.serverLogs.get(srv.id) || [];
@@ -1312,7 +1319,7 @@ export function createServersView(ctx) {
         const srv = selectedServer();
         if (!srv) return;
         const props = {
-          motd: propsForm.querySelector('#prop-motd')?.value || 'Локальный сервер Helios',
+          motd: propsForm.querySelector('#prop-motd')?.value || t('Локальный сервер Helios', 'Helios Local Server'),
           serverPort: Math.min(65535, Math.max(1, Number(propsForm.querySelector('#prop-port')?.value) || 25565)),
           maxPlayers: Math.min(500, Math.max(1, Number(propsForm.querySelector('#prop-max')?.value) || 10)),
           difficulty: propsForm.querySelector('#prop-diff')?.value || 'normal',
@@ -1334,7 +1341,7 @@ export function createServersView(ctx) {
           });
           const cur = localInfoCache.get(srv.id)?.data || {};
           localInfoCache.set(srv.id, { data: { ...cur, properties: saved, eulaAccepted: acceptEula }, loading: false, error: null });
-          toast('server.properties сохранён. Если сервер запущен — перезапустите его.', 'success', 4200);
+          toast(t('server.properties сохранён. Если сервер запущен — перезапустите его.', 'server.properties saved. Restart the server if it is running.'), 'success', 4200);
         } catch (e) {
           toast(normalizeError(e), 'error');
         } finally {
@@ -1427,9 +1434,9 @@ export function createServersView(ctx) {
       }
       if (target.matches('[data-del-srv]')) {
         const ok = await ctx.confirmDialog({
-          title: `Удалить «${srv.name}»?`,
-          message: 'Карточка сервера, DPAPI-ключ и кеш сверки будут удалены. Файлы локального сервера останутся на диске.',
-          confirmText: 'Удалить',
+          title: t(`Удалить «${srv.name}»?`, `Delete “${srv.name}”?`),
+          message: t('Карточка сервера, DPAPI-ключ и кеш сверки будут удалены. Файлы локального сервера останутся на диске.', 'The server card, DPAPI key, and sync cache will be removed. Local server files will remain on disk.'),
+          confirmText: t('Удалить', 'Delete'),
           danger: true,
         });
         if (!ok) return;
@@ -1440,14 +1447,14 @@ export function createServersView(ctx) {
           remoteStatuses.delete(srv.id);
           localInfoCache.delete(srv.id);
           rerenderFull();
-          toast(`Сервер «${srv.name}» удалён.`, 'info');
+          toast(t(`Сервер «${srv.name}» удалён.`, `Server “${srv.name}” deleted.`), 'info');
         } catch (e) {
           toast(normalizeError(e), 'error');
         }
         return;
       }
       if (target.matches('[data-copy-addr]')) {
-        copyText(srv.address, `Адрес ${srv.address} скопирован.`);
+        copyText(srv.address, t(`Адрес ${srv.address} скопирован.`, `Address ${srv.address} copied.`));
         return;
       }
       if (target.matches('[data-preflight-run]')) {
@@ -1486,8 +1493,13 @@ export function createServersView(ctx) {
         patchPanelOnly();
         try {
           await ctx.api.invoke('server_power', { serverId: srv.id, signal });
-          const labels = { start: 'Запуск отправлен.', stop: 'Остановка отправлена.', restart: 'Перезапуск отправлен.', kill: 'Процесс завершён.' };
-          toast(labels[signal] || 'Команда выполнена.', 'success', 3200);
+          const labels = {
+            start: t('Запуск отправлен.', 'Start sent.'),
+            stop: t('Остановка отправлена.', 'Stop sent.'),
+            restart: t('Перезапуск отправлен.', 'Restart sent.'),
+            kill: t('Процесс завершён.', 'Process killed.'),
+          };
+          toast(labels[signal] || t('Команда выполнена.', 'Command completed.'), 'success', 3200);
           setTimeout(() => void refreshServerStatus(srv), 900);
           if (srv.kind === 'local') setTimeout(() => void loadLocalInfo(srv), 900);
         } catch (e) {
@@ -1560,9 +1572,9 @@ export function createServersView(ctx) {
           }
           if (okCount > 0 && failed.length === 0) {
             kickFixOk.set(kickKey, okCount);
-            toast(`Версии подобраны (${okCount}). Старые файлы перенесены в отключённые.`, 'success', 5200);
+            toast(t(`Версии подобраны (${okCount}). Старые файлы перенесены в отключённые.`, `Versions matched (${okCount}). Old files moved to disabled.`), 'success', 5200);
           } else if (failed.length) {
-            toast(`Подобрано: ${okCount}. Ошибка: ${failed[0]}`, okCount ? 'info' : 'error', 7000);
+            toast(t(`Подобрано: ${okCount}. Ошибка: ${failed[0]}`, `Matched: ${okCount}. Failed: ${failed[0]}`), okCount ? 'info' : 'error', 7000);
           }
           void ctx.api.invoke('cleanup_scan_mods', { instanceId: inst.id }).then((scan) => {
             const n = (scan?.candidates || []).filter((c) => c.autoSelected).length;
@@ -1606,7 +1618,7 @@ export function createServersView(ctx) {
           });
           ctx.applyBootstrap(data);
           autoLoadedServers.delete(srv.id);
-          toast(`Адрес обновлён: ${addr}`, 'success', 4200);
+          toast(t(`Адрес обновлён: ${addr}`, `Address updated: ${addr}`), 'success', 4200);
           rerenderFull();
           const cur = selectedServer();
           if (cur) void ensureInitialDataForSelected(cur);
@@ -1639,7 +1651,7 @@ export function createServersView(ctx) {
         try {
           const m = await ctx.api.invoke('server_import_manifest', { serverId: srv.id });
           if (m) {
-            toast(`Импортировано модов: ${m.mods?.length || 0}.`, 'success', 3800);
+            toast(t(`Импортировано модов: ${m.mods?.length || 0}.`, `Imported mods: ${m.mods?.length || 0}.`), 'success', 3800);
             if (inst) await runSync(srv, 'cached');
           }
         } catch (e) {
@@ -1656,7 +1668,7 @@ export function createServersView(ctx) {
         patchPanelOnly();
         try {
           const p = await ctx.api.invoke('server_export_manifest', { instanceId: inst.id, serverName: srv.name });
-          if (p) toast(`Манифест сохранён: ${p}`, 'success', 5000);
+          if (p) toast(t(`Манифест сохранён: ${p}`, `Manifest saved: ${p}`), 'success', 5000);
         } catch (e) {
           toast(normalizeError(e), 'error');
         } finally {
@@ -1672,7 +1684,7 @@ export function createServersView(ctx) {
         try {
           const out = await ctx.api.invoke('server_export_mods_zip', { instanceId: inst.id, serverName: srv.name });
           if (out) {
-            toast(`Архив готов: ${out.included} серверных модов (пропущено клиентских: ${out.skippedClient}).`, 'success', 6000);
+            toast(t(`Архив готов: ${out.included} серверных модов (пропущено клиентских: ${out.skippedClient}).`, `Archive ready: ${out.included} server ${tp(out.included, ['мод', 'мода', 'модов'], 'mod', 'mods')} (${out.skippedClient} client-only skipped).`), 'success', 6000);
           }
         } catch (e) {
           toast(normalizeError(e), 'error', 6000);
@@ -1712,23 +1724,23 @@ export function createServersView(ctx) {
       }
       if (target.matches('[data-copy-missing-server]') && diff?.missingOnServer?.length) {
         const text = diff.missingOnServer.map((m) => `- ${m.title || m.slug || m.filename} (${modrinthUrlFor(m)})`).join('\n');
-        copyText(text, 'Список недостающих серверных модов скопирован.');
+        copyText(text, t('Список недостающих серверных модов скопирован.', 'List of missing server mods copied.'));
         return;
       }
       if (target.matches('[data-del-remote-mod]')) {
         const fname = target.dataset.delRemoteMod;
         const ok = await ctx.confirmDialog({
-          title: `Удалить «${fname}» с сервера?`,
+          title: t(`Удалить «${fname}» с сервера?`, `Remove “${fname}” from the server?`),
           message: srv.kind === 'folder' || srv.kind === 'local'
-            ? 'Файл будет перемещён в папку .helios_disabled.'
-            : 'Файл будет удалён из папки модов на удалённом сервере.',
-          confirmText: 'Удалить',
+            ? t('Файл будет перемещён в папку .helios_disabled.', 'The file will be moved to .helios_disabled.')
+            : t('Файл будет удалён из папки модов на удалённом сервере.', 'The file will be deleted from the remote server mods folder.'),
+          confirmText: t('Удалить', 'Delete'),
           danger: true,
         });
         if (!ok) return;
         try {
           await ctx.api.invoke('server_delete_mod', { serverId: srv.id, filename: fname });
-          toast(`«${fname}» убран с сервера.`, 'info');
+          toast(t(`«${fname}» убран с сервера.`, `“${fname}” removed from server.`), 'info');
           void runSync(srv, 'auto');
         } catch (e) {
           toast(normalizeError(e), 'error');
@@ -1743,7 +1755,7 @@ export function createServersView(ctx) {
       }
       if (target.matches('[data-copy-log]')) {
         const box = root.querySelector('[data-srv-console]');
-        if (box) copyText(box.textContent || '', 'Лог скопирован.');
+        if (box) copyText(box.textContent || '', t('Лог скопирован.', 'Log copied.'));
         return;
       }
       if (target.matches('[data-quick-cmd]')) {
@@ -1776,7 +1788,7 @@ export function createServersView(ctx) {
             loaderVersion: srv.localLoaderVersion || null,
             acceptEula,
           });
-          toast(`Ядро готово: ${label}.`, 'success', 5000);
+          toast(t(`Ядро готово: ${label}.`, `Server ready: ${label}.`), 'success', 5000);
           await loadLocalInfo(srv);
         } catch (e) {
           toast(normalizeError(e), 'error', 6500);
@@ -1791,7 +1803,7 @@ export function createServersView(ctx) {
         patchPanelOnly();
         try {
           const file = await ctx.api.invoke('local_server_backup_world', { serverId: srv.id });
-          toast(`Бэкап мира сохранён: ${file}`, 'success', 5000);
+          toast(t(`Бэкап мира сохранён: ${file}`, `World backup saved: ${file}`), 'success', 5000);
         } catch (e) {
           toast(normalizeError(e), 'error', 6000);
         } finally {

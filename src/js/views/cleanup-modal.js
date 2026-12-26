@@ -1,17 +1,17 @@
 import { icon } from '../icons.js';
-import { esc, fmtBytes, fmtDate, plural, normalizeError } from '../ui.js';
-
-const KIND_META = {
-  corrupt: { label: 'Битый файл', cls: 'is-high' },
-  wrong_loader: { label: 'Другой загрузчик', cls: 'is-high' },
-  duplicate: { label: 'Дубликат', cls: 'is-high' },
-  orphan_library: { label: 'Лишняя библиотека', cls: 'is-med' },
-  not_on_server: { label: 'Нет на сервере', cls: 'is-low' },
-  manual: { label: 'Отключён вручную', cls: 'is-low' },
-};
+import { t, tp } from '../i18n.js';
+import { esc, fmtBytes, fmtDate, normalizeError } from '../ui.js';
 
 function kindInfo(kind) {
-  return KIND_META[kind] || { label: kind || 'Проверка', cls: 'is-low' };
+  const meta = {
+    corrupt: { label: t('Битый файл', 'Corrupt file'), cls: 'is-high' },
+    wrong_loader: { label: t('Другой загрузчик', 'Wrong loader'), cls: 'is-high' },
+    duplicate: { label: t('Дубликат', 'Duplicate'), cls: 'is-high' },
+    orphan_library: { label: t('Лишняя библиотека', 'Unused library'), cls: 'is-med' },
+    not_on_server: { label: t('Нет на сервере', 'Not on server'), cls: 'is-low' },
+    manual: { label: t('Отключён вручную', 'Disabled manually'), cls: 'is-low' },
+  };
+  return meta[kind] || { label: kind || t('Проверка', 'Check'), cls: 'is-low' };
 }
 
 export function openCleanupModal(ctx, instanceId, onChanged = null) {
@@ -29,13 +29,13 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
     labelledBy: 'cleanup-modal-title',
     html: `<header class="modal-head">
         <div>
-          <h2 id="cleanup-modal-title" class="modal-title">Очистка модов «${esc(inst.name)}»</h2>
-          <p class="modal-sub">Ищем битые файлы, дубликаты, моды от другого загрузчика и неиспользуемые библиотеки. Всё безопасно переносится в отключённые — вернуть можно в один клик.</p>
+          <h2 id="cleanup-modal-title" class="modal-title">${t(`Очистка модов «${esc(inst.name)}»`, `Mod cleanup for "${esc(inst.name)}"`)}</h2>
+          <p class="modal-sub">${t('Ищем битые файлы, дубликаты, моды от другого загрузчика и неиспользуемые библиотеки. Всё безопасно переносится в отключённые — вернуть можно в один клик.', 'Checks for corrupt files, duplicates, wrong-loader mods, and unused libraries. Everything is safely moved to disabled mods and can be restored in one click.')}</p>
         </div>
-        <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+        <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
       <div class="modal-body" id="cleanup-body">
-        <div class="empty-block">${icon('refresh', 17, 'spin')}<span>Анализируем папку <code>mods/</code> и зависимости…</span></div>
+        <div class="empty-block">${icon('refresh', 17, 'spin')}<span>${t('Анализируем папку <code>mods/</code> и зависимости…', 'Analyzing <code>mods/</code> folder and dependencies…')}</span></div>
       </div>`,
     onClose: () => {
       closed = true;
@@ -64,18 +64,18 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
     const selSize = selectedBytes();
 
     const summary = `<div class="cleanup-metrics">
-      <div class="cleanup-metric${candidates.length ? ' is-warn' : ' is-ok'}"><span>К уборке</span><strong>${candidates.length}</strong></div>
-      <div class="cleanup-metric"><span>Освободится</span><strong>${selList.length ? esc(fmtBytes(selSize)) : '0 Б'}</strong></div>
-      <div class="cleanup-metric"><span>Модов в сборке</span><strong>${report.totalMods}</strong></div>
-      <div class="cleanup-metric"><span>В отключённых</span><strong>${disabled.length}</strong></div>
+      <div class="cleanup-metric${candidates.length ? ' is-warn' : ' is-ok'}"><span>${t('К уборке', 'To clean')}</span><strong>${candidates.length}</strong></div>
+      <div class="cleanup-metric"><span>${t('Освободится', 'Space freed')}</span><strong>${selList.length ? esc(fmtBytes(selSize)) : t('0 Б', '0 B')}</strong></div>
+      <div class="cleanup-metric"><span>${t('Модов в сборке', 'Installed mods')}</span><strong>${report.totalMods}</strong></div>
+      <div class="cleanup-metric"><span>${t('В отключённых', 'Disabled')}</span><strong>${disabled.length}</strong></div>
     </div>`;
 
     const tabs = `<div class="cleanup-tabs-row">
-      <div class="subtabs" role="tablist" aria-label="Разделы очистки">
-        <button type="button" class="subtab${activeTab === 'candidates' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'candidates'}" data-cl-tab="candidates">К уборке${candidates.length ? ` <span class="count">${candidates.length}</span>` : ''}</button>
-        <button type="button" class="subtab${activeTab === 'disabled' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'disabled'}" data-cl-tab="disabled">Отключённые${disabled.length ? ` <span class="count">${disabled.length}</span>` : ''}</button>
+      <div class="subtabs" role="tablist" aria-label="${t('Разделы очистки', 'Cleanup sections')}">
+        <button type="button" class="subtab${activeTab === 'candidates' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'candidates'}" data-cl-tab="candidates">${t('К уборке', 'To clean')}${candidates.length ? ` <span class="count">${candidates.length}</span>` : ''}</button>
+        <button type="button" class="subtab${activeTab === 'disabled' ? ' active' : ''}" role="tab" aria-selected="${activeTab === 'disabled'}" data-cl-tab="disabled">${t('Отключённые', 'Disabled')}${disabled.length ? ` <span class="count">${disabled.length}</span>` : ''}</button>
       </div>
-      <button type="button" class="btn btn-quiet btn-sm" data-cl-rescan ${busy ? 'disabled' : ''}>${busy ? icon('refresh', 13, 'spin') : icon('refresh', 13)} Перепроверить</button>
+      <button type="button" class="btn btn-quiet btn-sm" data-cl-rescan ${busy ? 'disabled' : ''}>${busy ? icon('refresh', 13, 'spin') : icon('refresh', 13)} ${t('Перепроверить', 'Rescan')}</button>
     </div>`;
 
     let content = '';
@@ -84,15 +84,15 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
         content = `<div class="cleanup-clean">
           ${icon('check', 22)}
           <div>
-            <strong>Папка модов чистая</strong>
-            <p>Битых файлов, дубликатов, чужих загрузчиков и лишних библиотек не найдено.${report.usedModrinth ? ' Зависимости сверены с Modrinth.' : ' Проверка прошла локально.'}</p>
+            <strong>${t('Папка модов чистая', 'Mods folder is clean')}</strong>
+            <p>${t('Битых файлов, дубликатов, чужих загрузчиков и лишних библиотек не найдено.', 'No corrupt files, duplicates, wrong-loader mods, or unused libraries found.')}${report.usedModrinth ? ` ${t('Зависимости сверены с Modrinth.', 'Dependencies verified with Modrinth.')}` : ` ${t('Проверка прошла локально.', 'Scan completed locally.')}`}</p>
           </div>
         </div>`;
       } else {
         const allChecked = candidates.length > 0 && candidates.every((c) => selected.has(c.filename));
         content = `<div class="cleanup-list-head">
-          <span>${report.usedModrinth ? 'Локальный разбор + граф зависимостей Modrinth' : 'Локальный разбор JAR (Modrinth недоступен)'}${report.serverManifestName ? ` · сервер «${esc(report.serverManifestName)}»` : ''}</span>
-          <button type="button" class="link-btn" data-cl-toggle-all>${allChecked ? 'Снять все' : 'Выбрать все'}</button>
+          <span>${report.usedModrinth ? t('Локальный разбор + граф зависимостей Modrinth', 'Local scan + Modrinth dependency graph') : t('Локальный разбор JAR (Modrinth недоступен)', 'Local JAR scan (Modrinth unavailable)')}${report.serverManifestName ? t(` · сервер «${esc(report.serverManifestName)}»`, ` · server "${esc(report.serverManifestName)}"`) : ''}</span>
+          <button type="button" class="link-btn" data-cl-toggle-all>${allChecked ? t('Снять все', 'Clear all') : t('Выбрать все', 'Select all')}</button>
         </div>
         <div class="cleanup-list">
           ${candidates
@@ -116,11 +116,11 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
         </div>`;
       }
     } else if (!disabled.length) {
-      content = `<div class="empty-block">${icon('archive', 18)}<span>Отключённых модов нет. Всё, что убирает очистка, попадает сюда для возврата в один клик.</span></div>`;
+      content = `<div class="empty-block">${icon('archive', 18)}<span>${t('Отключённых модов нет. Всё, что убирает очистка, попадает сюда для возврата в один клик.', 'No disabled mods. Everything removed by cleanup goes here so you can restore it in one click.')}</span></div>`;
     } else {
       content = `<div class="cleanup-list-head">
-        <span>Папка <code>.helios/disabled_mods/</code></span>
-        <button type="button" class="link-btn" data-cl-purge-all style="color:var(--danger)"${busy ? ' disabled' : ''}>Удалить все навсегда</button>
+        <span>${t('Папка <code>.helios/disabled_mods/</code>', 'Folder <code>.helios/disabled_mods/</code>')}</span>
+        <button type="button" class="link-btn" data-cl-purge-all style="color:var(--danger)"${busy ? ' disabled' : ''}>${t('Удалить все навсегда', 'Delete all permanently')}</button>
       </div>
       <div class="cleanup-list">
         ${disabled
@@ -137,8 +137,8 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
                 <div class="cleanup-file">${esc(d.originalName)}</div>
               </div>
               <div class="cleanup-row-actions">
-                <button type="button" class="btn btn-ghost btn-sm" data-cl-restore="${esc(d.storedName)}"${busy ? ' disabled' : ''}>${icon('undo', 13)} Вернуть</button>
-                <button type="button" class="icon-btn" data-cl-delete="${esc(d.storedName)}" title="Удалить навсегда"${busy ? ' disabled' : ''}>${icon('trash', 13)}</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-cl-restore="${esc(d.storedName)}"${busy ? ' disabled' : ''}>${icon('undo', 13)} ${t('Вернуть', 'Restore')}</button>
+                <button type="button" class="icon-btn" data-cl-delete="${esc(d.storedName)}" title="${t('Удалить навсегда', 'Delete permanently')}"${busy ? ' disabled' : ''}>${icon('trash', 13)}</button>
               </div>
             </div>`;
           })
@@ -148,11 +148,11 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
 
     const footer = activeTab === 'candidates'
       ? `<footer class="modal-foot">
-          <button type="button" class="btn btn-quiet" data-close>Закрыть</button>
-          <button type="button" class="btn btn-primary" data-cl-apply ${!selList.length || busy ? 'disabled' : ''}>${busy ? icon('refresh', 14, 'spin') : icon('sparkles', 14)} ${selList.length ? `Убрать выбранные (${selList.length} · ${fmtBytes(selSize)})` : 'Нечего убирать'}</button>
+          <button type="button" class="btn btn-quiet" data-close>${t('Закрыть', 'Close')}</button>
+          <button type="button" class="btn btn-primary" data-cl-apply ${!selList.length || busy ? 'disabled' : ''}>${busy ? icon('refresh', 14, 'spin') : icon('sparkles', 14)} ${selList.length ? t(`Убрать выбранные (${selList.length} · ${fmtBytes(selSize)})`, `Clean selected (${selList.length} · ${fmtBytes(selSize)})`) : t('Нечего убирать', 'Nothing to clean')}</button>
         </footer>`
       : `<footer class="modal-foot">
-          <button type="button" class="btn btn-quiet" data-close>Закрыть</button>
+          <button type="button" class="btn btn-quiet" data-close>${t('Закрыть', 'Close')}</button>
         </footer>`;
 
     body.innerHTML = `${summary}${tabs}${content}${footer}`;
@@ -172,7 +172,7 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
     } catch (err) {
       if (closed) return;
       body.innerHTML = `<div class="notice notice-error">${icon('alert', 17)}<div>${esc(normalizeError(err))}</div></div>
-        <footer class="modal-foot"><button type="button" class="btn btn-quiet" data-close>Закрыть</button></footer>`;
+        <footer class="modal-foot"><button type="button" class="btn btn-quiet" data-close>${t('Закрыть', 'Close')}</button></footer>`;
       return;
     } finally {
       busy = false;
@@ -225,9 +225,9 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
         ctx.notifyModsChanged(instanceId, res.mods || []);
         onChanged?.(res.mods || []);
         const parts = [];
-        if (res.disabledCount) parts.push(`отключено: ${res.disabledCount}`);
-        if (res.deletedParts) parts.push(`удалено .part: ${res.deletedParts}`);
-        ctx.toast(`Очистка выполнена (${parts.join(', ') || 'готово'}, освобождено ${fmtBytes(res.freedBytes)}). Отключённые моды можно вернуть во вкладке «Отключённые».`, 'success', 5600);
+        if (res.disabledCount) parts.push(t(`отключено: ${res.disabledCount}`, `disabled: ${res.disabledCount}`));
+        if (res.deletedParts) parts.push(t(`удалено .part: ${res.deletedParts}`, `deleted .part: ${res.deletedParts}`));
+        ctx.toast(t(`Очистка выполнена (${parts.join(', ') || 'готово'}, освобождено ${fmtBytes(res.freedBytes)}). Отключённые моды можно вернуть во вкладке «Отключённые».`, `Cleanup complete (${parts.join(', ') || 'done'}, freed ${fmtBytes(res.freedBytes)}). Disabled mods can be restored in the "Disabled" tab.`), 'success', 5600);
         await scan(true);
       } catch (err) {
         ctx.toast(normalizeError(err), 'error', 6500);
@@ -245,7 +245,7 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
         ctx.state.installedMods.set(instanceId, res.mods || []);
         ctx.notifyModsChanged(instanceId, res.mods || []);
         onChanged?.(res.mods || []);
-        ctx.toast('Мод возвращён в сборку.', 'success', 3200);
+        ctx.toast(t('Мод возвращён в сборку.', 'Mod restored to instance.'), 'success', 3200);
         await scan(true);
       } catch (err) {
         ctx.toast(normalizeError(err), 'error', 6000);
@@ -257,9 +257,9 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
     if (btn.matches('[data-cl-delete]')) {
       const storedName = btn.dataset.clDelete;
       const ok = await ctx.confirmDialog({
-        title: 'Удалить отключённый мод навсегда?',
-        message: `Файл «${storedName}» будет удалён без возможности восстановления.`,
-        confirmText: 'Удалить навсегда',
+        title: t('Удалить отключённый мод навсегда?', 'Delete disabled mod permanently?'),
+        message: t(`Файл «${storedName}» будет удалён без возможности восстановления.`, `File "${storedName}" will be permanently deleted.`),
+        confirmText: t('Удалить навсегда', 'Delete permanently'),
         danger: true,
       });
       if (!ok) return;
@@ -268,7 +268,7 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
       try {
         const nextDisabled = await ctx.api.invoke('cleanup_delete_disabled', { instanceId, storedNames: [storedName] });
         report.disabledMods = nextDisabled;
-        ctx.toast('Файл удалён навсегда.', 'info', 2800);
+        ctx.toast(t('Файл удалён навсегда.', 'File permanently deleted.'), 'info', 2800);
       } catch (err) {
         ctx.toast(normalizeError(err), 'error');
       } finally {
@@ -281,9 +281,9 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
       const names = (report.disabledMods || []).map((d) => d.storedName);
       if (!names.length) return;
       const ok = await ctx.confirmDialog({
-        title: `Удалить ${names.length} ${plural(names.length, ['файл', 'файла', 'файлов'])} навсегда?`,
-        message: 'Все отключённые моды из папки .helios/disabled_mods/ будут безвозвратно удалены.',
-        confirmText: 'Очистить всё',
+        title: t(`Удалить ${names.length} ${tp(names.length, ['файл', 'файла', 'файлов'], 'file', 'files')} навсегда?`, `Delete ${names.length} ${tp(names.length, ['файл', 'файла', 'файлов'], 'file', 'files')} permanently?`),
+        message: t('Все отключённые моды из папки .helios/disabled_mods/ будут безвозвратно удалены.', 'All disabled mods in .helios/disabled_mods/ will be permanently deleted.'),
+        confirmText: t('Очистить всё', 'Delete all'),
         danger: true,
       });
       if (!ok) return;
@@ -292,7 +292,7 @@ export function openCleanupModal(ctx, instanceId, onChanged = null) {
       try {
         const nextDisabled = await ctx.api.invoke('cleanup_delete_disabled', { instanceId, storedNames: names });
         report.disabledMods = nextDisabled;
-        ctx.toast('Отключённые моды удалены.', 'info', 3000);
+        ctx.toast(t('Отключённые моды удалены.', 'Disabled mods deleted.'), 'info', 3000);
       } catch (err) {
         ctx.toast(normalizeError(err), 'error');
       } finally {

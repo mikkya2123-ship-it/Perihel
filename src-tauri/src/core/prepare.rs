@@ -212,32 +212,43 @@ async fn ensure_assets(
             label: format!("Ресурс {}", &obj.hash[..8]),
         });
     }
+    let asset_jobs_len = jobs.len();
     download_many(
         "assets",
         &format!("Проверка ресурсов Minecraft («{}»)…", index_ref.id),
         jobs,
-        32,
+        48,
         progress,
     )
     .await?;
+    let _ = asset_jobs_len;
 
-    progress.stage("assets", "Подготовка виртуальных ресурсов…", 0);
-    for (key, obj) in &index.objects {
-        if obj.hash.len() != 40 || !obj.hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-            continue;
+    if index.is_virtual || index.map_to_resources {
+        progress.stage("assets", "Подготовка виртуальных ресурсов…", 0);
+        let mut copy_tasks: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for (key, obj) in &index.objects {
+            if obj.hash.len() != 40 || !obj.hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                continue;
+            }
+            let prefix = &obj.hash[..2];
+            let source = objects_dir.join(prefix).join(&obj.hash);
+            if index.is_virtual {
+                let dest = paths.safe_relative(
+                    &paths.assets_dir().join("virtual").join(&index_ref.id),
+                    key,
+                )?;
+                copy_tasks.push((source.clone(), dest));
+            }
+            if index.map_to_resources {
+                let dest = paths.safe_relative(&game_dir.join("resources"), key)?;
+                copy_tasks.push((source, dest));
+            }
         }
-        let prefix = &obj.hash[..2];
-        let source = objects_dir.join(prefix).join(&obj.hash);
-        if index.is_virtual {
-            let dest = paths.safe_relative(
-                &paths.assets_dir().join("virtual").join(&index_ref.id),
-                key,
-            )?;
-            copy_if_missing(&source, &dest).await?;
-        }
-        if index.map_to_resources {
-            let dest = paths.safe_relative(&game_dir.join("resources"), key)?;
-            copy_if_missing(&source, &dest).await?;
+        let mut stream = stream::iter(copy_tasks)
+            .map(|(source, dest)| async move { copy_if_missing(&source, &dest).await })
+            .buffer_unordered(16);
+        while let Some(res) = stream.next().await {
+            res?;
         }
     }
     Ok(())
@@ -276,30 +287,21 @@ async fn ensure_resolved_files(
                 resolved.id
             ))
         })?;
-    if skip_client_id != Some(resolved.jar_version_id.as_str()) {
-        let client_path = paths.client_jar(&resolved.jar_version_id);
-        let client_size = opt_size(client.size);
-        let client_sha1 = opt_hash(&client.sha1);
-        progress.stage(
-            "client",
-            &format!("Скачивание клиента Minecraft {}…", resolved.jar_version_id),
-            client.size,
-        );
-        download_verified(
-            &client.url,
-            &client_path,
-            client_size,
-            client_sha1.as_deref().map(|h| (h, HashKind::Sha1)),
-        )
-        .await
-        .map_err(|e| AppError::msg(format!("Не удалось скачать клиент Minecraft: {e}")))?;
-        progress.advance(client.size);
-    }
-
-    // Libraries and native archives
-    let features: HashMap<String, bool> = HashMap::new();
+    // Build one unified download queue (client.jar + libraries + natives + assets + log_configs)
+    // so every available HTTP/2 / keep-alive connection stays saturated with zero waterfall stalls.
     let mut jobs: Vec<DownloadJob> = Vec::new();
     let mut native_archives: Vec<NativeArchive> = Vec::new();
+    if skip_client_id != Some(resolved.jar_version_id.as_str()) {
+        jobs.push(DownloadJob {
+            url: client.url.clone(),
+            dest: paths.client_jar(&resolved.jar_version_id),
+            size: opt_size(client.size),
+            sha1: opt_hash(&client.sha1),
+            label: format!("Клиент Minecraft {}", resolved.jar_version_id),
+        });
+    }
+
+    let features: HashMap<String, bool> = HashMap::new();
     for lib in &resolved.libraries {
         if !rules_allow(&lib.rules, &features) {
             continue;
@@ -347,29 +349,32 @@ async fn ensure_resolved_files(
             }
         }
     }
-    download_many(
-        "libraries",
-        "Проверка библиотек и нативных модулей…",
-        jobs,
-        24,
-        progress,
-    )
-    .await?;
-    extract_natives(
-        paths,
-        &resolved.id,
-        &native_archives,
-        needs_java_native_subdir(resolved),
-        progress,
-    )?;
 
-    // Assets
     let current_asset_id = resolved.asset_index.as_ref().map(|i| i.id.as_str());
-    if skip_assets_id.is_none() || current_asset_id != skip_assets_id {
-        ensure_assets(paths, resolved, game_dir, progress).await?;
+    let need_assets = skip_assets_id.is_none() || current_asset_id != skip_assets_id;
+    let mut fetched_asset_index = None;
+    if need_assets {
+        if let Some(index_ref) = &resolved.asset_index {
+            let index = fetch_asset_index(paths, index_ref).await?;
+            let objects_dir = paths.asset_objects_dir();
+            jobs.reserve(index.objects.len());
+            for obj in index.objects.values() {
+                if obj.hash.len() != 40 || !obj.hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    continue;
+                }
+                let prefix = &obj.hash[..2];
+                jobs.push(DownloadJob {
+                    url: format!("https://resources.download.minecraft.net/{prefix}/{}", obj.hash),
+                    dest: objects_dir.join(prefix).join(&obj.hash),
+                    size: opt_size(obj.size),
+                    sha1: Some(obj.hash.clone()),
+                    label: format!("Ресурс {}", &obj.hash[..8]),
+                });
+            }
+            fetched_asset_index = Some((index_ref.clone(), index));
+        }
     }
 
-    // Logging configuration
     if let Some(logging) = &resolved.logging {
         if let Some(client_log) = &logging.client {
             if !client_log.file.url.is_empty() {
@@ -382,20 +387,67 @@ async fn ensure_resolved_files(
                     .unwrap_or("client-logging.xml");
                 let filename = sanitize_filename(raw_name)?;
                 let dest = paths.assets_dir().join("log_configs").join(&filename);
-                let size = opt_size(client_log.file.size);
-                let sha1 = opt_hash(&client_log.file.sha1);
-                download_verified(
-                    &client_log.file.url,
-                    &dest,
-                    size,
-                    sha1.as_deref().map(|h| (h, HashKind::Sha1)),
-                )
-                .await
-                .map_err(|e| AppError::msg(format!("Не удалось скачать конфигурацию логирования: {e}")))?;
+                jobs.push(DownloadJob {
+                    url: client_log.file.url.clone(),
+                    dest,
+                    size: opt_size(client_log.file.size),
+                    sha1: opt_hash(&client_log.file.sha1),
+                    label: "Конфигурация логирования".to_string(),
+                });
             }
         }
     }
 
+    download_many(
+        "assets",
+        &format!("Загрузка файлов Minecraft {}…", resolved.jar_version_id),
+        jobs,
+        48,
+        progress,
+    )
+    .await?;
+
+    extract_natives(
+        paths,
+        &resolved.id,
+        &native_archives,
+        needs_java_native_subdir(resolved),
+        progress,
+    )?;
+
+    if let Some((index_ref, index)) = fetched_asset_index {
+        if index.is_virtual || index.map_to_resources {
+            progress.stage("assets", "Подготовка виртуальных ресурсов…", 0);
+            let objects_dir = paths.asset_objects_dir();
+            let mut copy_tasks: Vec<(PathBuf, PathBuf)> = Vec::new();
+            for (key, obj) in &index.objects {
+                if obj.hash.len() != 40 || !obj.hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    continue;
+                }
+                let prefix = &obj.hash[..2];
+                let source = objects_dir.join(prefix).join(&obj.hash);
+                if index.is_virtual {
+                    let dest = paths.safe_relative(
+                        &paths.assets_dir().join("virtual").join(&index_ref.id),
+                        key,
+                    )?;
+                    copy_tasks.push((source.clone(), dest));
+                }
+                if index.map_to_resources {
+                    let dest = paths.safe_relative(&game_dir.join("resources"), key)?;
+                    copy_tasks.push((source, dest));
+                }
+            }
+            let mut stream = stream::iter(copy_tasks)
+                .map(|(source, dest)| async move { copy_if_missing(&source, &dest).await })
+                .buffer_unordered(16);
+            while let Some(res) = stream.next().await {
+                res?;
+            }
+        }
+    }
+
+    let _ = ensure_assets;
     Ok(())
 }
 
@@ -535,7 +587,7 @@ async fn ensure_loader_profile(
                         let _ = download_verified(&job.url, &job.dest, job.size, hash).await;
                         job.size.unwrap_or(1)
                     })
-                    .buffer_unordered(12);
+                    .buffer_unordered(32);
                 while let Some(amount) = prefetch.next().await {
                     progress.advance(amount);
                 }
@@ -580,17 +632,23 @@ pub async fn prepare_instance(
     let base_json = fetch_base_version(paths, &instance.version_id).await?;
     ensure_base_json(paths, &base_json)?;
     let base_resolved = resolve_version(paths, &instance.version_id).await?;
-    let mut java = resolve_java(
-        paths,
-        java_path,
-        &base_resolved.runtime_component(),
-        base_resolved.jvm_major(),
-        progress,
-    )
-    .await?;
     let game_dir = paths.instance_dir(&instance.id);
     tokio::fs::create_dir_all(&game_dir).await?;
-    ensure_resolved_files(paths, &base_resolved, &java, progress, &game_dir, None, None).await?;
+    let runtime_comp = base_resolved.runtime_component();
+    let jvm_major = base_resolved.jvm_major();
+    // Run Java runtime download concurrently with client/libraries/assets download so first-time setup finishes much faster.
+    let placeholder_java = JavaRuntime {
+        home: paths.runtime_dir(&runtime_comp),
+        java_exe: crate::core::java::runtime_java_exe(paths, &runtime_comp),
+        component: runtime_comp.clone(),
+        major: jvm_major,
+    };
+    let quiet_java_progress = Progress::none();
+    let (java_res, _) = tokio::try_join!(
+        resolve_java(paths, java_path, &runtime_comp, jvm_major, &quiet_java_progress),
+        ensure_resolved_files(paths, &base_resolved, &placeholder_java, progress, &game_dir, None, None),
+    )?;
+    let mut java = java_res;
     let base_jar_id = base_resolved.jar_version_id.clone();
     let base_asset_id = base_resolved.asset_index.as_ref().map(|i| i.id.clone());
 
@@ -624,6 +682,7 @@ pub async fn prepare_instance(
         }
     }
 
+    crate::core::http::save_verified_cache();
     progress.done("Файлы готовы к запуску");
     Ok(PreparedInstance {
         resolved: final_resolved,

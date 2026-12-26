@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 const imageCache = new Map();
 const MAX_CACHE = 160;
 
@@ -9,7 +11,7 @@ function trimCache() {
 
 export function loadSkinImage(src, { crossOrigin = true } = {}) {
   const key = String(src || '');
-  if (!key) return Promise.reject(new Error('Пустой адрес скина'));
+  if (!key) return Promise.reject(new Error(t('Пустой адрес скина', 'Empty skin URL')));
   const cached = imageCache.get(key);
   if (cached) {
     imageCache.delete(key);
@@ -25,7 +27,7 @@ export function loadSkinImage(src, { crossOrigin = true } = {}) {
     img.onload = () => resolve(img);
     img.onerror = () => {
       imageCache.delete(key);
-      reject(new Error('Не удалось загрузить текстуру скина'));
+      reject(new Error(t('Не удалось загрузить текстуру скина', 'Failed to load skin texture')));
     };
     img.src = key;
   });
@@ -230,7 +232,7 @@ export function createSkin3DViewer(container, img, { slim = false, overlay = tru
   container.innerHTML = '';
   const stage = document.createElement('div');
   stage.className = 'mc3d-stage';
-  stage.setAttribute('aria-label', 'Интерактивный 3D-просмотр скина');
+  stage.setAttribute('aria-label', t('Интерактивный 3D-просмотр скина', 'Interactive 3D skin viewer'));
 
   const model = document.createElement('div');
   model.className = 'mc3d-model';

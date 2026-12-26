@@ -279,6 +279,10 @@ html[data-theme='newyear'] .ny-tree-stage {
   gap: 12px;
 }
 
+html[data-theme='newyear'] .ny-tree-stage.is-shader {
+  gap: 4px;
+}
+
 html[data-theme='newyear'] .ny-tree-stack {
   font-family: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
   font-size: clamp(6.5px, 0.78vw, 10.5px);

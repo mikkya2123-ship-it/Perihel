@@ -20,6 +20,7 @@ pub mod servers_dat;
 pub mod skins;
 pub mod state;
 pub mod system;
+pub mod telemetry;
 pub mod updates;
 pub mod versions;
 pub mod worlds;

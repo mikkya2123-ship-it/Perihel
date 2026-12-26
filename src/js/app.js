@@ -1,8 +1,13 @@
 import { invoke, listen, isMock } from './api.js';
 import { icon, navIcon, instanceArt } from './icons.js';
 import { esc, fmtNum, fmtBytes, normalizeError, toast, loaderLabel, plural, fmtRelative } from './ui.js';
+import { getLang, isEn, setLang, t } from './i18n.js';
+import { translateBackendText } from './i18n-backend.js';
 import { openModal, openDrawer, closeActiveModal, closeActiveDrawer, confirmDialog } from './modals.js';
 import { initLiquidGlass, setGlassEnabled, setGlassMotion } from './glass.js';
+import { syncBlackHoleMotion } from './black-hole-shader.js';
+import { syncAuroraMotion } from './aurora-shader.js';
+import { syncMcIslandMotion } from './mc-island-shader.js';
 import {
   createModalHtml,
   renderVersionModal,
@@ -21,15 +26,6 @@ import { APP_DISPLAY_VERSION, openChangelogModal } from './views/update-modal.js
 import { openCrashModal } from './views/crash-modal.js';
 
 const ROUTES = ['launch', 'instances', 'mods', 'servers', 'versions', 'skins', 'settings'];
-const ROUTE_TITLES = {
-  launch: 'Играть',
-  instances: 'Инстансы',
-  mods: 'SolsticeMods',
-  servers: 'Серверы',
-  versions: 'Версии',
-  skins: 'Скины',
-  settings: 'Настройки',
-};
 
 const state = {
   data: null,
@@ -100,6 +96,15 @@ function applySettingsToDom() {
   const s = state.data.settings;
   const theme = s.theme === 'minecraft' || s.theme === 'newyear' ? s.theme : 'observatory';
   const reduce = Boolean(s.reduceMotion);
+  const qsLang = (() => {
+    try {
+      const q = new URLSearchParams(location.search).get('lang');
+      return q === 'en' || q === 'ru' ? q : null;
+    } catch {
+      return null;
+    }
+  })();
+  setLang(isMock && qsLang ? qsLang : s.language || 'ru');
   document.documentElement.dataset.theme = theme;
   document.body.classList.toggle('theme-minecraft', theme === 'minecraft');
   document.body.classList.toggle('theme-newyear', theme === 'newyear');
@@ -107,6 +112,11 @@ function applySettingsToDom() {
   syncNewYearOverlay(theme === 'newyear');
   setGlassEnabled(theme !== 'minecraft' && s.liquidGlass !== false);
   setGlassMotion(reduce || Boolean(reducedMotionMedia?.matches));
+  syncBlackHoleMotion();
+  syncAuroraMotion();
+  syncMcIslandMotion();
+  const rail = document.getElementById('rail');
+  if (rail) rail.setAttribute('aria-label', t('Разделы Helios', 'Helios sections'));
 }
 
 function syncNewYearOverlay(active) {
@@ -179,28 +189,40 @@ function addIconGuards(root = document) {
 
 function renderTitlebar() {
   const brand = document.getElementById('titlebar-brand');
-  if (brand && !brand.dataset.ready) {
-    brand.dataset.ready = '1';
-    brand.innerHTML = `<span class="wordmark">Helios</span><button type="button" class="titlebar-version" data-open-changelog title="Что нового в Helios ${APP_DISPLAY_VERSION}" aria-label="Версия ${APP_DISPLAY_VERSION} — что нового">${APP_DISPLAY_VERSION}</button>`;
-    brand.addEventListener('click', (event) => {
-      const btn = event.target.closest('[data-open-changelog]');
-      if (!btn) return;
-      openChangelogModal(ctx);
-    });
+  if (brand) {
+    if (!brand.dataset.ready) {
+      brand.dataset.ready = '1';
+      brand.innerHTML = `<span class="wordmark">Helios</span><button type="button" class="titlebar-version" data-open-changelog>${APP_DISPLAY_VERSION}</button>`;
+      brand.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-open-changelog]');
+        if (!btn) return;
+        openChangelogModal(ctx);
+      });
+    }
+    const verBtn = brand.querySelector('[data-open-changelog]');
+    if (verBtn) {
+      verBtn.title = t(`Что нового в Helios ${APP_DISPLAY_VERSION}`, `What’s new in Helios ${APP_DISPLAY_VERSION}`);
+      verBtn.setAttribute('aria-label', t(`Версия ${APP_DISPLAY_VERSION} — что нового`, `Version ${APP_DISPLAY_VERSION} — what’s new`));
+    }
   }
   const controls = document.getElementById('win-controls');
-  if (controls && !controls.dataset.ready) {
-    controls.dataset.ready = '1';
-    controls.innerHTML = `
-      <button type="button" class="win-btn minimize" data-win="minimize" aria-label="Свернуть окно">${icon('minus', 15)}</button>
-      <button type="button" class="win-btn maximize" data-win="toggleMaximize" aria-label="Развернуть окно">${icon('square', 13)}</button>
-      <button type="button" class="win-btn close" data-win="close" aria-label="Закрыть окно">${icon('x', 15)}</button>`;
-    controls.addEventListener('click', (event) => {
-      const btn = event.target.closest('[data-win]');
-      if (!btn) return;
-      if (btn.dataset.win === 'minimize') btn.blur();
-      invoke('window_control', { action: btn.dataset.win }).catch(() => {});
-    });
+  if (controls) {
+    if (!controls.dataset.ready) {
+      controls.dataset.ready = '1';
+      controls.innerHTML = `
+        <button type="button" class="win-btn minimize" data-win="minimize">${icon('minus', 15)}</button>
+        <button type="button" class="win-btn maximize" data-win="toggleMaximize">${icon('square', 13)}</button>
+        <button type="button" class="win-btn close" data-win="close">${icon('x', 15)}</button>`;
+      controls.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-win]');
+        if (!btn) return;
+        if (btn.dataset.win === 'minimize') btn.blur();
+        invoke('window_control', { action: btn.dataset.win }).catch(() => {});
+      });
+    }
+    controls.querySelector('.minimize')?.setAttribute('aria-label', t('Свернуть окно', 'Minimize window'));
+    controls.querySelector('.maximize')?.setAttribute('aria-label', t('Развернуть окно', 'Maximize window'));
+    controls.querySelector('.close')?.setAttribute('aria-label', t('Закрыть окно', 'Close window'));
   }
 }
 
@@ -217,7 +239,7 @@ function syncRailExpanded() {
   if (shell) shell.classList.toggle('rail-expanded', railExpanded);
   const toggle = document.querySelector('[data-toggle-rail]');
   if (toggle) {
-    const label = railExpanded ? 'Свернуть меню' : 'Развернуть меню';
+    const label = railExpanded ? t('Свернуть меню', 'Collapse sidebar') : t('Развернуть меню', 'Expand sidebar');
     toggle.setAttribute('aria-expanded', railExpanded ? 'true' : 'false');
     toggle.setAttribute('aria-label', label);
     toggle.title = label;
@@ -234,12 +256,12 @@ function renderRail() {
   const account = state.data.account;
   const serversCount = (state.data.settings?.servers || []).length;
   const navItems = [
-    ['launch', 'play', 'Играть'],
-    ['instances', 'layers', 'Инстансы', instances.length],
+    ['launch', 'play', t('Играть', 'Play')],
+    ['instances', 'layers', t('Инстансы', 'Instances'), instances.length],
     ['mods', 'prism', 'SolsticeMods'],
-    ['servers', 'server', 'Серверы', serversCount || undefined],
-    ['versions', 'stack', 'Версии'],
-    ['skins', 'skin', 'Скины'],
+    ['servers', 'server', t('Серверы', 'Servers'), serversCount || undefined],
+    ['versions', 'stack', t('Версии', 'Versions')],
+    ['skins', 'skin', t('Скины', 'Skins')],
   ];
   const navHtml = navItems
     .map(
@@ -254,7 +276,7 @@ function renderRail() {
   const quickInner = active
     ? `${
         others.length
-          ? `<div class="rail-quick" role="group" aria-label="Другие инстансы">
+          ? `<div class="rail-quick" role="group" aria-label="${t('Другие инстансы', 'Other instances')}">
               ${others
                 .map(
                   (inst) => `<button type="button" class="quick-item" data-activate="${esc(inst.id)}" title="${esc(inst.name)}: ${esc(loaderLabel(inst.loader))} ${esc(inst.versionId)}">
@@ -268,18 +290,18 @@ function renderRail() {
       }
       ${
         instances.length > 4
-          ? `<button type="button" class="quick-item" data-nav="instances"><span class="qi-name">Все инстансы</span><span class="qi-ver">${instances.length}</span></button>`
+          ? `<button type="button" class="quick-item" data-nav="instances"><span class="qi-name">${t('Все инстансы', 'All instances')}</span><span class="qi-ver">${instances.length}</span></button>`
           : ''
       }`
     : '';
 
-  const toggleLabel = railExpanded ? 'Свернуть меню' : 'Развернуть меню';
+  const toggleLabel = railExpanded ? t('Свернуть меню', 'Collapse sidebar') : t('Развернуть меню', 'Expand sidebar');
   rail.innerHTML = `
     <button type="button" class="nav-item rail-toggle" data-toggle-rail aria-expanded="${railExpanded ? 'true' : 'false'}" aria-controls="rail-nav" title="${toggleLabel}" aria-label="${toggleLabel}">
       <span class="nav-ic rail-toggle-ic">${navIcon('chevronRight', 19)}</span>
-      <span class="nav-label">Свернуть</span>
+      <span class="nav-label">${t('Свернуть', 'Collapse')}</span>
     </button>
-    <nav class="rail-nav" id="rail-nav" aria-label="Основная навигация">
+    <nav class="rail-nav" id="rail-nav" aria-label="${t('Основная навигация', 'Main navigation')}">
       ${navHtml}
     </nav>
     ${
@@ -292,21 +314,21 @@ function renderRail() {
             </span>
           </button>
           ${quickInner ? `<div class="rail-quick-wrap"><div class="rail-quick-inner">${quickInner}</div></div>` : ''}`
-        : `<button type="button" class="nav-item rail-create" data-activate="" data-open-create="1" title="Создать первый инстанс" aria-label="Создать первый инстанс">
+        : `<button type="button" class="nav-item rail-create" data-activate="" data-open-create="1" title="${t('Создать первый инстанс', 'Create your first instance')}" aria-label="${t('Создать первый инстанс', 'Create your first instance')}">
             <span class="nav-ic">${navIcon('plus', 20)}</span>
-            <span class="nav-label">Создать инстанс</span>
+            <span class="nav-label">${t('Создать инстанс', 'Create instance')}</span>
           </button>`
     }
     <div class="rail-spacer"></div>
-    <button type="button" class="nav-item rail-settings${state.route === 'settings' ? ' active' : ''}" data-nav="settings" aria-current="${state.route === 'settings' ? 'page' : 'false'}" title="Настройки" aria-label="Настройки">
+    <button type="button" class="nav-item rail-settings${state.route === 'settings' ? ' active' : ''}" data-nav="settings" aria-current="${state.route === 'settings' ? 'page' : 'false'}" title="${t('Настройки', 'Settings')}" aria-label="${t('Настройки', 'Settings')}">
       <span class="nav-ic">${navIcon('settings', 20)}</span>
-      <span class="nav-label">Настройки</span>
+      <span class="nav-label">${t('Настройки', 'Settings')}</span>
     </button>
-    <button type="button" class="account-chip" data-open-account title="${esc(account.loggedIn ? account.name : 'Профиль и аккаунт')}" aria-label="Профиль и аккаунт">
+    <button type="button" class="account-chip" data-open-account title="${esc(account.loggedIn ? account.name : t('Профиль и аккаунт', 'Profile & account'))}" aria-label="${t('Профиль и аккаунт', 'Profile & account')}">
       <span class="account-avatar" aria-hidden="true">${account.loggedIn ? esc((account.name || '?').slice(0, 1).toUpperCase()) : icon('user', 16)}</span>
       <span class="account-body">
-        <span class="account-name">${account.loggedIn ? esc(account.name) : account.rememberedName ? 'Войти снова' : 'Войти в профиль'}</span>
-        <span class="account-kind">${account.loggedIn ? (account.offline ? 'Локальный профиль · офлайн' : 'Microsoft · лицензия') : account.rememberedName ? `Сессия ${esc(account.rememberedName)} завершена` : 'Microsoft или локальный'}</span>
+        <span class="account-name">${account.loggedIn ? esc(account.name) : account.rememberedName ? t('Войти снова', 'Sign in again') : t('Войти в профиль', 'Sign in')}</span>
+        <span class="account-kind">${account.loggedIn ? (account.offline ? t('Локальный профиль · офлайн', 'Local profile · offline') : t('Microsoft · лицензия', 'Microsoft · licensed')) : account.rememberedName ? t(`Сессия ${esc(account.rememberedName)} завершена`, `${esc(account.rememberedName)} session expired`) : t('Microsoft или локальный', 'Microsoft or local')}</span>
       </span>
       <span class="account-chevron">${icon('chevronRight', 15)}</span>
     </button>`;
@@ -376,8 +398,9 @@ function renderView({ keepScroll = false } = {}) {
   root.className = 'view';
   root.id = 'view';
   root.setAttribute('aria-live', 'off');
-  host.replaceWith(root);
   const scroll = keepScroll ? main.scrollTop : 0;
+  currentView?.unmount?.();
+  host.replaceWith(root);
   try {
     if (currentViewName !== state.route) {
       currentView = makeView(state.route);
@@ -387,11 +410,19 @@ function renderView({ keepScroll = false } = {}) {
     currentView.mount?.(root);
     addIconGuards(root);
     initLiquidGlass(root);
-    if (keepScroll) main.scrollTop = scroll;
-    else main.scrollTop = 0;
+    if (keepScroll) {
+      main.scrollTop = scroll;
+      requestAnimationFrame(() => {
+        if (main.isConnected && Math.abs(main.scrollTop - scroll) > 1) {
+          main.scrollTop = scroll;
+        }
+      });
+    } else {
+      main.scrollTop = 0;
+    }
   } catch (error) {
     console.error('View render failed', error);
-    root.innerHTML = `<div class="view"><div class="notice notice-error">${icon('alert', 18)}<div><strong>Не удалось отрисовать раздел.</strong><br>${esc(normalizeError(error))}</div></div></div>`;
+    root.innerHTML = `<div class="view"><div class="notice notice-error">${icon('alert', 18)}<div><strong>${t('Не удалось отрисовать раздел.', 'Failed to render view.')}</strong><br>${esc(normalizeError(error))}</div></div></div>`;
   }
 }
 
@@ -476,7 +507,7 @@ async function refreshCatalog() {
 
 async function openCreateModal(prefill = {}) {
   if (!state.data.account.loggedIn) {
-    toast('Сначала войдите в профиль или создайте локальный: Minecraft должен знать ваше имя.', 'info');
+    toast(t('Сначала войдите в профиль или создайте локальный: Minecraft должен знать ваше имя.', 'Sign in or create a local profile first: Minecraft needs a player name.'), 'info');
     openAccountModal();
     return;
   }
@@ -517,7 +548,10 @@ async function openCreateModal(prefill = {}) {
     const hint = state.modal.el.querySelector('.combo + .field-hint, .field .field-hint');
     const hintP = state.modal.el.querySelector('[data-version-input]')?.closest('.field')?.querySelector('.field-hint');
     if (hintP) {
-      hintP.innerHTML = `${catalog.counts.total} версий из официального каталога Mojang: релизы, снапшоты, старые альфы и беты. <button type="button" class="link-btn" data-refresh-versions>Обновить</button>`;
+      hintP.innerHTML = t(
+        `${catalog.counts.total} версий из официального каталога Mojang: релизы, снапшоты, старые альфы и беты. <button type="button" class="link-btn" data-refresh-versions>Обновить</button>`,
+        `${catalog.counts.total} versions from the official Mojang catalog: releases, snapshots, old alphas and betas. <button type="button" class="link-btn" data-refresh-versions>Refresh</button>`
+      );
     }
     void hint;
     refreshCombobox(ctx);
@@ -525,7 +559,7 @@ async function openCreateModal(prefill = {}) {
   } catch (error) {
     if (token !== state.formToken) return;
     const hintP = state.modal?.el.querySelector('[data-version-input]')?.closest('.field')?.querySelector('.field-hint');
-    if (hintP) hintP.textContent = `Не удалось загрузить каталог версий: ${normalizeError(error)}`;
+    if (hintP) hintP.textContent = t(`Не удалось загрузить каталог версий: ${normalizeError(error)}`, `Failed to load version catalog: ${normalizeError(error)}`);
   }
 }
 
@@ -563,12 +597,12 @@ function openAccountModal(opts) {
 
 async function launchInstance(instanceId, opts = {}) {
   if (!state.data.account.loggedIn) {
-    toast('Войдите в профиль, чтобы запустить игру.', 'info');
+    toast(t('Войдите в профиль, чтобы запустить игру.', 'Sign in to launch the game.'), 'info');
     openAccountModal();
     return;
   }
   if (isInstanceRunning(instanceId)) {
-    toast('Этот инстанс уже запущен.', 'info');
+    toast(t('Этот инстанс уже запущен.', 'This instance is already running.'), 'info');
     return;
   }
   if (state.playTask && state.playTask.instanceId === instanceId && !state.playTask.failed && !state.playTask.event?.done) {
@@ -578,7 +612,11 @@ async function launchInstance(instanceId, opts = {}) {
   const initial = {
     taskId,
     stage: 'manifest',
-    label: opts.quickPlayWorld ? `Запуск в мир «${opts.quickPlayWorld}»…` : opts.quickPlayServer ? `Подключение к ${opts.quickPlayServer}…` : 'Получаем описание версии…',
+    label: opts.quickPlayWorld
+      ? t(`Запуск в мир «${opts.quickPlayWorld}»…`, `Launching into world “${opts.quickPlayWorld}”…`)
+      : opts.quickPlayServer
+        ? t(`Подключение к ${opts.quickPlayServer}…`, `Connecting to ${opts.quickPlayServer}…`)
+        : t('Получаем описание версии…', 'Fetching version manifest…'),
     current: 0,
     total: 0,
     percent: 0,
@@ -600,7 +638,7 @@ async function launchInstance(instanceId, opts = {}) {
   } catch (error) {
     const message = normalizeError(error);
     const last = state.progress.get(taskId) || initial;
-    const failed = { ...last, taskId, stage: 'error', label: 'Запуск не удался', done: true, error: message };
+    const failed = { ...last, taskId, stage: 'error', label: t('Запуск не удался', 'Launch failed'), done: true, error: message };
     state.progress.set(taskId, failed);
     if (state.playTask && state.playTask.taskId === taskId) {
       state.playTask.event = failed;
@@ -616,16 +654,19 @@ async function launchInstance(instanceId, opts = {}) {
 async function stopInstance(instanceId) {
   const inst = state.data.instances.find((i) => i.id === instanceId);
   const ok = await confirmDialog({
-    title: 'Остановить игру?',
-    message: `Процесс Minecraft для «${inst?.name || 'инстанса'}» будет завершён.\nНесохранённый прогресс мира может быть потерян.`,
-    confirmText: 'Остановить игру',
+    title: t('Остановить игру?', 'Stop game?'),
+    message: t(
+      `Процесс Minecraft для «${inst?.name || 'инстанса'}» будет завершён.\nНесохранённый прогресс мира может быть потерян.`,
+      `The Minecraft process for “${inst?.name || 'instance'}” will be terminated.\nUnsaved world progress may be lost.`
+    ),
+    confirmText: t('Остановить игру', 'Stop game'),
     danger: true,
   });
   if (!ok) return;
   state.stopping.add(instanceId);
   try {
     await invoke('stop_game', { instanceId });
-    toast('Останавливаем Minecraft…', 'info');
+    toast(t('Останавливаем Minecraft…', 'Stopping Minecraft…'), 'info');
   } catch (error) {
     state.stopping.delete(instanceId);
     toast(normalizeError(error), 'error');
@@ -662,19 +703,20 @@ function applyProgressUI(ev) {
   const taskId = ev.taskId;
   const escapedTaskId = CSS.escape(String(taskId));
   const stageMap = {
-    manifest: 'Версия',
-    loader: 'Загрузчик',
+    manifest: t('Версия', 'Version'),
+    loader: t('Загрузчик', 'Loader'),
     java: 'Java',
-    client: 'Клиент',
-    libraries: 'Библиотеки',
-    natives: 'Нативы',
-    assets: 'Ресурсы',
-    mod: 'Мод',
-    modpack: 'Модпак',
-    launch: 'Запуск',
-    done: 'Готово',
-    error: 'Ошибка',
+    client: t('Клиент', 'Client'),
+    libraries: t('Библиотеки', 'Libraries'),
+    natives: t('Нативы', 'Natives'),
+    assets: t('Ресурсы', 'Assets'),
+    mod: t('Мод', 'Mod'),
+    modpack: t('Модпак', 'Modpack'),
+    launch: t('Запуск', 'Launch'),
+    done: t('Готово', 'Done'),
+    error: t('Ошибка', 'Error'),
   };
+  const labelText = translateBackendText(ev.label || '');
   document.querySelectorAll(`[data-progress-for="${escapedTaskId}"]`).forEach((panel) => {
     const isError = Boolean(ev.error);
     panel.classList.toggle('is-error', isError);
@@ -687,30 +729,30 @@ function applyProgressUI(ev) {
     const foot = panel.querySelector('[data-p-foot]');
     const errEl = panel.querySelector('[data-p-error]');
     const pct = Math.max(0, Math.min(100, Number(ev.percent) || 0));
-    if (stage) stage.textContent = isError ? 'Ошибка' : utilStage(ev.stage, stageMap);
-    if (percent) percent.textContent = isError ? '-' : ev.done ? 'Готово' : ev.indeterminate ? '…' : `${Math.round(pct)}%`;
-    if (label) label.textContent = isError ? 'Не удалось выполнить запуск' : ev.label || 'Подготовка…';
+    if (stage) stage.textContent = isError ? t('Ошибка', 'Error') : utilStage(ev.stage, stageMap);
+    if (percent) percent.textContent = isError ? '-' : ev.done ? t('Готово', 'Done') : ev.indeterminate ? '…' : `${Math.round(pct)}%`;
+    if (label) label.textContent = isError ? t('Не удалось выполнить запуск', 'Launch failed') : labelText || t('Подготовка…', 'Preparing…');
     if (bar) bar.classList.toggle('indeterminate', Boolean(ev.indeterminate && !ev.done && !isError));
     if (fill) fill.style.width = ev.indeterminate && !ev.done ? '' : `${pct}%`;
     if (foot) {
-      if (isError) foot.textContent = 'Проверьте подключение и попробуйте снова';
-      else if (ev.total > 0) foot.textContent = `${fmtBytes(ev.current || 0)} из ${fmtBytes(ev.total)}`;
-      else foot.textContent = 'Проверка и загрузка официальных файлов';
+      if (isError) foot.textContent = t('Проверьте подключение и попробуйте снова', 'Check your connection and try again');
+      else if (ev.total > 0) foot.textContent = t(`${fmtBytes(ev.current || 0)} из ${fmtBytes(ev.total)}`, `${fmtBytes(ev.current || 0)} of ${fmtBytes(ev.total)}`);
+      else foot.textContent = t('Проверка и загрузка официальных файлов', 'Verifying and downloading official files');
     }
     if (errEl) {
       errEl.hidden = !isError;
-      errEl.textContent = isError ? ev.error : '';
+      errEl.textContent = isError ? translateBackendText(ev.error) : '';
     }
   });
   document.querySelectorAll(`[data-progress-caption-for="${escapedTaskId}"]`).forEach((cap) => {
-    if (ev.error) cap.textContent = 'Запуск остановлен';
-    else if (ev.done) cap.textContent = ev.label || 'Готово';
-    else cap.textContent = ev.indeterminate ? ev.label || 'Подготовка…' : `${ev.label || 'Подготовка…'} · ${Math.round(Number(ev.percent) || 0)}%`;
+    if (ev.error) cap.textContent = t('Запуск остановлен', 'Launch stopped');
+    else if (ev.done) cap.textContent = labelText || t('Готово', 'Done');
+    else cap.textContent = ev.indeterminate ? labelText || t('Подготовка…', 'Preparing…') : `${labelText || t('Подготовка…', 'Preparing…')} · ${Math.round(Number(ev.percent) || 0)}%`;
   });
 }
 
 function utilStage(stage, map) {
-  return map[stage] || stage || 'Подготовка';
+  return map[stage] || stage || t('Подготовка', 'Preparing');
 }
 
 function appendLogDom(instanceId, line) {
@@ -743,16 +785,16 @@ function notifyModsChanged(instanceId, mods) {
 async function installLatestForTarget(project, buttonEl) {
   const target = modsTargetInstance();
   if (!target) {
-    toast('Сначала создайте инстанс.', 'info');
+    toast(t('Сначала создайте инстанс.', 'Create an instance first.'), 'info');
     return false;
   }
   const type = project.projectType || project.project_type || 'mod';
   if ((type === 'mod' || type === 'modpack') && target.loader === 'vanilla') {
-    toast('Ванильный инстанс не поддерживает моды. Выберите Fabric, Forge, NeoForge или Quilt во вкладке «Инстансы».', 'error');
+    toast(t('Ванильный инстанс не поддерживает моды. Выберите Fabric, Forge, NeoForge или Quilt во вкладке «Инстансы».', 'Vanilla instances do not support mods. Switch to Fabric, Forge, NeoForge, or Quilt in Instances.'), 'error');
     return false;
   }
   if (isInstanceRunning(target.id)) {
-    toast('Закройте игру перед установкой модов в этот инстанс.', 'error');
+    toast(t('Закройте игру перед установкой модов в этот инстанс.', 'Close the game before installing mods into this instance.'), 'error');
     return false;
   }
   const original = buttonEl ? buttonEl.innerHTML : '';
@@ -768,7 +810,7 @@ async function installLatestForTarget(project, buttonEl) {
     buttonEl.classList.remove('is-busy');
     buttonEl.innerHTML = original;
   };
-  setBusy(type === 'modpack' ? 'Собираем…' : 'Ставим…');
+  setBusy(type === 'modpack' ? t('Собираем…', 'Building…') : t('Ставим…', 'Installing…'));
   try {
     const versions = await invoke('modrinth_versions', {
       projectId: project.projectId,
@@ -778,17 +820,24 @@ async function installLatestForTarget(project, buttonEl) {
     });
     if (!versions || !versions.length) {
       reset();
-      toast(`Нет совместимой версии для ${loaderLabel(target.loader)} ${target.versionId}. Откройте карточку проекта и посмотрите другие версии.`, 'info', 5600);
+      toast(
+        t(
+          `Нет совместимой версии для ${loaderLabel(target.loader)} ${target.versionId}. Откройте карточку проекта и посмотрите другие версии.`,
+          `No compatible version for ${loaderLabel(target.loader)} ${target.versionId}. Open the project card to check other versions.`
+        ),
+        'info',
+        5600
+      );
       return false;
     }
     const version = versions[0];
     const taskId = `install-${project.projectId}-${++state.taskSeq}`;
     if (type === 'modpack') {
-      setBusy('Собираем…');
+      setBusy(t('Собираем…', 'Building…'));
       const data = await invoke('install_modpack', { versionId: version.id, taskId });
       applyBootstrap(data);
       state.selectedInstanceId = data.settings.activeInstance;
-      toast(`Модпак «${project.title}» установлен как новый инстанс.`, 'success', 5600);
+      toast(t(`Модпак «${project.title}» установлен как новый инстанс.`, `Modpack “${project.title}” installed as a new instance.`), 'success', 5600);
       return true;
     }
     const fresh = await invoke('install_mod', {
@@ -801,7 +850,14 @@ async function installLatestForTarget(project, buttonEl) {
     state.installedMods.set(target.id, list);
     notifyModsChanged(target.id, list);
     reset();
-    toast(`«${project.title}» установлен в «${target.name}».${type === 'shader' ? ' Для шейдеров нужен Iris или OptiFine.' : ''}`, 'success', 5000);
+    toast(
+      t(
+        `«${project.title}» установлен в «${target.name}».${type === 'shader' ? ' Для шейдеров нужен Iris или OptiFine.' : ''}`,
+        `“${project.title}” installed in “${target.name}”.${type === 'shader' ? ' Shaders require Iris or OptiFine.' : ''}`
+      ),
+      'success',
+      5000
+    );
     return true;
   } catch (error) {
     reset();
@@ -888,31 +944,31 @@ function openExportMrpackModal(instanceId) {
     labelledBy: 'export-mrpack-title',
     html: `<header class="modal-head">
         <div>
-          <h2 id="export-mrpack-title" class="modal-title">Экспорт «${esc(inst.name)}»</h2>
-          <p class="modal-sub">Упакуем моды, конфиги, ресурспаки и шейдеры в один файл <code>.mrpack</code> — можно скинуть другу.</p>
+          <h2 id="export-mrpack-title" class="modal-title">${t(`Экспорт «${esc(inst.name)}»`, `Export “${esc(inst.name)}”`)}</h2>
+          <p class="modal-sub">${t('Упакуем моды, конфиги, ресурспаки и шейдеры в один файл <code>.mrpack</code> — можно скинуть другу.', 'Packs mods, configs, resource packs, and shaders into one <code>.mrpack</code> file to share.')}</p>
         </div>
-        <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+        <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
       <div class="modal-body">
-        <label class="checkbox-row"><input type="checkbox" id="export-include-worlds"> Включить миры (папка <code>saves/</code> — файл может стать большим)</label>
+        <label class="checkbox-row"><input type="checkbox" id="export-include-worlds"> ${t('Включить миры (папка <code>saves/</code> — файл может стать большим)', 'Include worlds (<code>saves/</code> folder — file may get large)')}</label>
       </div>
       <footer class="modal-foot">
-        <button type="button" class="btn btn-quiet" data-close>Отмена</button>
-        <button type="button" class="btn btn-primary" data-do-export>${icon('upload', 15)} Сохранить .mrpack</button>
+        <button type="button" class="btn btn-quiet" data-close>${t('Отмена', 'Cancel')}</button>
+        <button type="button" class="btn btn-primary" data-do-export>${icon('upload', 15)} ${t('Сохранить .mrpack', 'Save .mrpack')}</button>
       </footer>`,
   });
   const btn = modal.el.querySelector('[data-do-export]');
   btn?.addEventListener('click', async () => {
     const includeWorlds = Boolean(modal.el.querySelector('#export-include-worlds')?.checked);
     btn.disabled = true;
-    btn.innerHTML = `${icon('refresh', 14, 'spin')} Упаковываем…`;
+    btn.innerHTML = `${icon('refresh', 14, 'spin')} ${t('Упаковываем…', 'Packing…')}`;
     try {
       const savedPath = await invoke('export_instance_mrpack', { instanceId, includeWorlds });
       modal.close();
-      if (savedPath) toast(`Сборка сохранена: ${savedPath}`, 'success', 6000);
+      if (savedPath) toast(t(`Сборка сохранена: ${savedPath}`, `Modpack saved: ${savedPath}`), 'success', 6000);
     } catch (error) {
       btn.disabled = false;
-      btn.innerHTML = `${icon('upload', 15)} Сохранить .mrpack`;
+      btn.innerHTML = `${icon('upload', 15)} ${t('Сохранить .mrpack', 'Save .mrpack')}`;
       toast(normalizeError(error), 'error', 6500);
     }
   });
@@ -920,14 +976,14 @@ function openExportMrpackModal(instanceId) {
 
 async function importInstanceMrpack() {
   const taskId = `import-${++state.taskSeq}`;
-  toast('Выберите файл .mrpack…', 'info', 2500);
+  toast(t('Выберите файл .mrpack…', 'Choose a .mrpack file…'), 'info', 2500);
   try {
     const data = await invoke('import_instance_mrpack', { taskId });
     if (!data) return;
     applyBootstrap(data);
     state.selectedInstanceId = data.settings.activeInstance;
     renderView({ keepScroll: false });
-    toast('Сборка импортирована! Нажмите «Играть», чтобы запустить.', 'success', 5600);
+    toast(t('Сборка импортирована! Нажмите «Играть», чтобы запустить.', 'Modpack imported! Click Play to launch.'), 'success', 5600);
   } catch (error) {
     toast(normalizeError(error), 'error', 6500);
   }
@@ -991,6 +1047,11 @@ const ctx = {
   openExportMrpackModal,
   importInstanceMrpack,
   saveSettingsPatch,
+  get lang() {
+    return getLang();
+  },
+  isEn,
+  t,
   refreshVersions: refreshCatalog,
   toastError: (error) => toast(normalizeError(error), 'error'),
 };
@@ -1018,7 +1079,7 @@ async function bindBackendEvents() {
     await refreshBootstrap(false);
     if (state.route === 'launch' || state.route === 'instances') renderView({ keepScroll: false });
     const inst = state.data.instances.find((i) => i.id === payload.instanceId);
-    toast(`Minecraft запущен${inst ? ` · «${inst.name}»` : ''}.`, 'success', 4200);
+    toast(t(`Minecraft запущен${inst ? ` · «${inst.name}»` : ''}.`, `Minecraft launched${inst ? ` · “${inst.name}”` : ''}.`), 'success', 4200);
   });
 
   await listen('game-exit', async (payload) => {
@@ -1027,10 +1088,10 @@ async function bindBackendEvents() {
     state.running.delete(payload.instanceId);
     await refreshBootstrap(false);
     if (state.route === 'launch' || state.route === 'instances') renderView({ keepScroll: true });
-    if (wasStopping) toast('Игра остановлена.', 'info');
-    else if (payload.code === 0 || payload.code === null || payload.code === undefined) toast('Игра завершена.', 'info');
+    if (wasStopping) toast(t('Игра остановлена.', 'Game stopped.'), 'info');
+    else if (payload.code === 0 || payload.code === null || payload.code === undefined) toast(t('Игра завершена.', 'Game exited.'), 'info');
     else {
-      toast(`Игра завершилась с кодом ${payload.code}. Открываем разбор причины…`, 'error', 5500);
+      toast(t(`Игра завершилась с кодом ${payload.code}. Открываем разбор причины…`, `Game exited with code ${payload.code}. Opening crash analyzer…`), 'error', 5500);
       void openCrashModal(ctx, payload.instanceId, payload.code);
     }
   });
@@ -1053,7 +1114,7 @@ async function bindBackendEvents() {
     if (state.route === 'servers') {
       const box = document.querySelector(`[data-srv-console="${CSS.escape(String(payload.serverId))}"]`);
       if (box) {
-        if (box.textContent === 'Пока пусто. Запустите сервер или нажмите «Обновить лог».' || box.textContent === 'Загружаем лог…') {
+        if (box.textContent === 'Пока пусто. Запустите сервер или нажмите «Обновить лог».' || box.textContent === 'Загружаем лог…' || box.textContent === 'Empty so far. Start the server or click “Refresh log”.' || box.textContent === 'Loading log…') {
           box.textContent = '';
         }
         box.textContent += (box.textContent ? '\n' : '') + payload.line;
@@ -1065,7 +1126,7 @@ async function bindBackendEvents() {
   await listen('server-exit', (payload) => {
     if (!payload?.serverId) return;
     const code = payload.code;
-    toast(`Локальный сервер остановлен${code !== null && code !== undefined ? ` (код ${code})` : ''}.`, code && code !== 0 ? 'error' : 'info', 4200);
+    toast(t(`Локальный сервер остановлен${code !== null && code !== undefined ? ` (код ${code})` : ''}.`, `Local server stopped${code !== null && code !== undefined ? ` (code ${code})` : ''}.`), code && code !== 0 ? 'error' : 'info', 4200);
     if (state.route === 'servers') renderView({ keepScroll: true });
   });
 }
@@ -1182,6 +1243,44 @@ function initMainScrollbar() {
   schedule();
 }
 
+function maybeShowTelemetryNotice() {
+  const s = state.data?.settings;
+  if (!s) return;
+  const forcePreview = isMock && new URLSearchParams(location.search).get('mockTelemetryNotice') === '1';
+  if (s.telemetryNoticeSeen && !forcePreview) return;
+  const modal = openModal({
+    className: 'modal-confirm',
+    labelledBy: 'telemetry-notice-title',
+    html: `<header class="modal-head">
+        <div>
+          <h2 id="telemetry-notice-title" class="modal-title">${t('Отчёты об ошибках в Helios', 'Error reporting in Helios')}</h2>
+          <p class="modal-sub">${t('Помогают быстрее чинить вылеты и ошибки с модами.', 'Helps fix crashes and mod issues faster.')}</p>
+        </div>
+      </header>
+      <div class="modal-body">
+        <p class="confirm-text">${t('По умолчанию включена отправка обезличенных отчётов при вылете или кике с сервера: версия Minecraft, загрузчик, версия Helios, тип ошибки и очищенный фрагмент лога.', 'Anonymized error reports on crash or server kick are enabled by default: Minecraft version, loader, Helios version, error type, and a scrubbed log snippet.')}</p>
+        <p class="confirm-text" style="margin-top:8px">${t('<strong>Не отправляются:</strong> никнейм, UUID, токены, IP, email, адреса Aternos и имя пользователя Windows. Вы можете отключить это прямо сейчас или позже в «Настройки».', '<strong>Never sent:</strong> nickname, UUID, tokens, IP, email, Aternos hostnames, or Windows username. You can disable this now or anytime in Settings.')}</p>
+      </div>
+      <footer class="modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" data-tele-off>${t('Отключить', 'Disable')}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-tele-ok>${t('Понятно', 'Got it')}</button>
+      </footer>`,
+  });
+  const saveChoice = async (enabled) => {
+    try {
+      const next = await invoke('save_telemetry_settings', { enabled, noticeSeen: true });
+      applyBootstrap(next);
+      toast(enabled ? t('Обезличенные отчёты об ошибках включены.', 'Anonymized error reports enabled.') : t('Отправка отчётов об ошибках отключена.', 'Error reporting disabled.'), 'info', 3400);
+    } catch (err) {
+      toast(normalizeError(err), 'error');
+    } finally {
+      modal?.close();
+    }
+  };
+  modal?.el.querySelector('[data-tele-off]')?.addEventListener('click', () => void saveChoice(false));
+  modal?.el.querySelector('[data-tele-ok]')?.addEventListener('click', () => void saveChoice(true));
+}
+
 async function boot() {
   try {
     const data = await invoke('bootstrap');
@@ -1223,14 +1322,15 @@ async function boot() {
       }
     });
     document.body.classList.add('ready');
+    maybeShowTelemetryNotice();
   } catch (error) {
     console.error(error);
     const view = document.getElementById('view');
     if (view) {
       view.innerHTML = `<section class="view view-narrow"><div class="empty-state" style="margin-top:12vh">
-        <h2>Helios не смог запуститься</h2>
+        <h2>${t('Helios не смог запуститься', 'Helios failed to start')}</h2>
         <p>${esc(normalizeError(error))}</p>
-        <div class="empty-actions"><button type="button" class="btn btn-primary" id="boot-retry">Попробовать снова</button></div>
+        <div class="empty-actions"><button type="button" class="btn btn-primary" id="boot-retry">${t('Попробовать снова', 'Try again')}</button></div>
       </div></section>`;
       view.querySelector('#boot-retry')?.addEventListener('click', () => location.reload());
     }

@@ -1,4 +1,6 @@
 import { icon } from './icons.js';
+import { isEn, t, tp } from './i18n.js';
+import { translateBackendText } from './i18n-backend.js';
 
 export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,20 +52,23 @@ export function syncRangeTrack(input) {
 export function fmtNum(n) {
   const value = Number(n) || 0;
   if (value < 1000) return String(value);
-  return new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  return new Intl.NumberFormat(isEn() ? 'en-US' : 'ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
 
 export function fmtFullNum(n) {
-  return new Intl.NumberFormat('ru-RU').format(Number(n) || 0);
+  return new Intl.NumberFormat(isEn() ? 'en-US' : 'ru-RU').format(Number(n) || 0);
 }
 
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function fmtDate(iso, opts = {}) {
   if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';
-  const base = `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
+  const base = isEn()
+    ? `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+    : `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
   if (!opts.time) return base;
   return `${base}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
@@ -72,19 +77,21 @@ export function fmtShortDate(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';
+  if (isEn()) return `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 }
 
 export function fmtRelative(iso) {
-  if (!iso) return 'ещё не запускался';
+  if (!iso) return t('ещё не запускался', 'never played');
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'ещё не запускался';
+  if (Number.isNaN(d.getTime())) return t('ещё не запускался', 'never played');
   const now = new Date();
   const startOfDay = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
-  if (diffDays <= 0) return `сегодня, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  if (diffDays === 1) return `вчера, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  if (diffDays < 7) return `${diffDays} ${plural(diffDays, ['день', 'дня', 'дней'])} назад`;
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (diffDays <= 0) return t(`сегодня, ${hhmm}`, `today, ${hhmm}`);
+  if (diffDays === 1) return t(`вчера, ${hhmm}`, `yesterday, ${hhmm}`);
+  if (diffDays < 7) return t(`${diffDays} ${tp(diffDays, ['день', 'дня', 'дней'], 'day', 'days')} назад`, `${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`);
   return fmtDate(iso);
 }
 
@@ -93,16 +100,17 @@ export function fmtPlaytime(secs) {
   if (value <= 0) return '-';
   const hours = Math.floor(value / 3600);
   const minutes = Math.round((value % 3600) / 60);
-  if (!hours) return `${minutes} мин`;
+  if (!hours) return t(`${minutes} мин`, `${minutes} min`);
+  if (isEn()) return minutes ? `${hours} h ${minutes} min` : `${hours} h`;
   return minutes ? `${hours} ч ${minutes} мин` : `${hours} ч`;
 }
 
 export function fmtBytes(bytes) {
   const value = Number(bytes) || 0;
-  if (value < 1024) return `${value} Б`;
-  if (value < 1024 * 1024) return `${Math.round(value / 1024)} КБ`;
-  if (value < 1024 * 1024 * 1024) return `${(value / 1048576).toFixed(value < 10485760 ? 1 : 0)} МБ`;
-  return `${(value / 1073741824).toFixed(1)} ГБ`;
+  if (value < 1024) return isEn() ? `${value} B` : `${value} Б`;
+  if (value < 1024 * 1024) return isEn() ? `${Math.round(value / 1024)} KB` : `${Math.round(value / 1024)} КБ`;
+  if (value < 1024 * 1024 * 1024) return isEn() ? `${(value / 1048576).toFixed(value < 10485760 ? 1 : 0)} MB` : `${(value / 1048576).toFixed(value < 10485760 ? 1 : 0)} МБ`;
+  return isEn() ? `${(value / 1073741824).toFixed(1)} GB` : `${(value / 1073741824).toFixed(1)} ГБ`;
 }
 
 export function plural(n, forms) {
@@ -119,14 +127,17 @@ export function loaderLabel(loader) {
 }
 
 export function versionTypeLabel(type) {
+  if (isEn()) return ({ release: 'Release', snapshot: 'Snapshot', old_beta: 'Beta', old_alpha: 'Alpha' }[type] || type || 'Version');
   return ({ release: 'Релиз', snapshot: 'Снапшот', old_beta: 'Бета', old_alpha: 'Альфа' }[type] || type || 'Версия');
 }
 
 export function projectTypeLabel(type) {
+  if (isEn()) return ({ mod: 'Mod', modpack: 'Modpack', shader: 'Shader', resourcepack: 'Resource pack', datapack: 'Data pack' }[type] || type);
   return ({ mod: 'Мод', modpack: 'Модпак', shader: 'Шейдер', resourcepack: 'Ресурспак', datapack: 'Датапак' }[type] || type);
 }
 
 export function projectTypePlural(type) {
+  if (isEn()) return ({ mod: 'Mods', modpack: 'Modpacks', shader: 'Shaders', resourcepack: 'Resource packs', datapack: 'Data packs' }[type] || type);
   return ({ mod: 'Моды', modpack: 'Модпаки', shader: 'Шейдеры', resourcepack: 'Ресурспаки', datapack: 'Датапаки' }[type] || type);
 }
 
@@ -153,10 +164,9 @@ export function avatarLetter(name) {
 }
 
 export function normalizeError(error) {
-  if (!error) return 'Неизвестная ошибка';
-  if (typeof error === 'string') return error;
-  if (error.message) return error.message;
-  return String(error);
+  if (!error) return t('Неизвестная ошибка', 'Unknown error');
+  const raw = typeof error === 'string' ? error : error.message ? error.message : String(error);
+  return translateBackendText(raw);
 }
 
 export function toast(message, type = 'info', timeout = 4600) {
@@ -167,7 +177,7 @@ export function toast(message, type = 'info', timeout = 4600) {
   el.className = `toast toast-${type}`;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   const ic = type === 'error' ? 'alert' : type === 'success' ? 'check' : 'info';
-  el.innerHTML = `${icon(ic, 17)}<span>${esc(message)}</span><button class="toast-close" aria-label="Закрыть уведомление">${icon('x', 14)}</button>`;
+  el.innerHTML = `${icon(ic, 17)}<span>${esc(translateBackendText(message))}</span><button class="toast-close" aria-label="${t('Закрыть уведомление', 'Dismiss notification')}">${icon('x', 14)}</button>`;
   const remove = () => {
     el.classList.add('toast-out');
     setTimeout(() => el.remove(), 220);
@@ -182,7 +192,7 @@ export function toast(message, type = 'info', timeout = 4600) {
  * All source HTML is stripped, then a small whitelist of markdown constructs is rebuilt.
  */
 export function renderDescription(markdown) {
-  if (!markdown) return '<p class="muted">Автор не добавил описание.</p>';
+  if (!markdown) return `<p class="muted">${t('Автор не добавил описание.', 'The author has not added a description.')}</p>`;
   let text = String(markdown).replace(/\r\n/g, '\n');
   text = text.replace(/```[\s\S]*?```/g, '');
   text = text.replace(/<br\s*\/?>/gi, '\n');

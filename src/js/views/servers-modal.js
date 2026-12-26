@@ -1,35 +1,39 @@
 import { icon } from '../icons.js';
+import { t, tp, isEn } from '../i18n.js';
 import { esc, normalizeError } from '../ui.js';
 import { openModal } from '../modals.js';
 import { srvSelectHtml, bindSrvSelects } from './srv-select.js';
 
-const KINDS = [
-  { id: 'companion', title: 'Aternos / обычный', sub: 'Сверка, пинг, манифест' },
-  { id: 'exaroton', title: 'exaroton (API)', sub: 'Полный контроль и моды' },
-  { id: 'pterodactyl', title: 'Pterodactyl', sub: 'Панель хостинга (API)' },
-  { id: 'sftp', title: 'SFTP (SSH-ключ)', sub: 'Автозагрузка модов' },
-  { id: 'folder', title: 'Папка mods', sub: 'Локальная / сетевая' },
-  { id: 'local', title: 'Локальный сервер', sub: 'Vanilla / Fabric / Paper' },
-];
+function getKinds() {
+  return [
+    { id: 'companion', title: t('Aternos / обычный', 'Aternos / Standard'), sub: t('Сверка, пинг, манифест', 'Sync, ping, manifest') },
+    { id: 'exaroton', title: 'exaroton (API)', sub: t('Полный контроль и моды', 'Full control & mods') },
+    { id: 'pterodactyl', title: 'Pterodactyl', sub: t('Панель хостинга (API)', 'Hosting panel (API)') },
+    { id: 'sftp', title: t('SFTP (SSH-ключ)', 'SFTP (SSH key)'), sub: t('Автозагрузка модов', 'Auto-upload mods') },
+    { id: 'folder', title: t('Папка mods', 'mods folder'), sub: t('Локальная / сетевая', 'Local / network') },
+    { id: 'local', title: t('Локальный сервер', 'Local server'), sub: 'Vanilla / Fabric / Paper' },
+  ];
+}
 
 export function openServerModal(ctx, existing = null, onSaved = null, defaultKind = null) {
   const instances = ctx.data.instances || [];
+  const kinds = getKinds();
   let kind = existing?.kind || defaultKind || 'companion';
-  if (!KINDS.some((k) => k.id === kind)) kind = 'companion';
+  if (!kinds.some((k) => k.id === kind)) kind = 'companion';
 
   const modal = openModal({
     className: 'modal-wide srv-modal',
     labelledBy: 'server-modal-title',
     html: `<header class="modal-head">
         <div>
-          <h2 id="server-modal-title" class="modal-title">${existing ? 'Настройки сервера' : 'Добавить сервер'}</h2>
-          <p class="modal-sub">Выберите режим — для Aternos работает сверка и докачка модов, для exaroton, Pterodactyl, SFTP и локального сервера доступно полное управление.</p>
+          <h2 id="server-modal-title" class="modal-title">${existing ? t('Настройки сервера', 'Server settings') : t('Добавить сервер', 'Add server')}</h2>
+          <p class="modal-sub">${t('Выберите режим — для Aternos работает сверка и докачка модов, для exaroton, Pterodactyl, SFTP и локального сервера доступно полное управление.', 'Choose a mode — Aternos supports mod sync and auto-install, while exaroton, Pterodactyl, SFTP, and local servers support full control.')}</p>
         </div>
-        <button type="button" class="icon-btn" data-close aria-label="Закрыть">${icon('x', 17)}</button>
+        <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
       <form class="modal-body" novalidate>
         <div class="srv-kind-grid" data-kind-grid>
-          ${KINDS.map((k) => `<button type="button" class="srv-kind-opt${kind === k.id ? ' is-active' : ''}" data-kind="${k.id}">
+          ${kinds.map((k) => `<button type="button" class="srv-kind-opt${kind === k.id ? ' is-active' : ''}" data-kind="${k.id}">
             <strong>${esc(k.title)}</strong>
             <span>${esc(k.sub)}</span>
           </button>`).join('')}
@@ -37,21 +41,21 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
 
         <div class="srv-props-grid">
           <div class="field">
-            <label class="field-label" for="srv-name">Название</label>
-            <input class="input" id="srv-name" maxlength="48" placeholder="Например, Наш SMP" value="${esc(existing?.name || '')}" data-autofocus>
+            <label class="field-label" for="srv-name">${t('Название', 'Name')}</label>
+            <input class="input" id="srv-name" maxlength="48" placeholder="${t('Например, Наш SMP', 'e.g., Our SMP')}" value="${esc(existing?.name || '')}" data-autofocus>
           </div>
           <div class="field">
-            <label class="field-label" for="srv-addr">Адрес подключения</label>
-            <input class="input" id="srv-addr" maxlength="253" placeholder="example.aternos.me или 127.0.0.1:25565" value="${esc(existing?.address || (kind === 'local' ? '127.0.0.1:25565' : ''))}" spellcheck="false" autocomplete="off">
+            <label class="field-label" for="srv-addr">${t('Адрес подключения', 'Server address')}</label>
+            <input class="input" id="srv-addr" maxlength="253" placeholder="${t('example.aternos.me или 127.0.0.1:25565', 'example.aternos.me or 127.0.0.1:25565')}" value="${esc(existing?.address || (kind === 'local' ? '127.0.0.1:25565' : ''))}" spellcheck="false" autocomplete="off">
           </div>
           <div class="field field-full">
-            <label class="field-label" for="srv-inst">Связанная сборка <span class="optional">для входа и сверки модов</span></label>
+            <label class="field-label" for="srv-inst">${t('Связанная сборка', 'Linked instance')} <span class="optional">${t('для входа и сверки модов', 'for joining and mod sync')}</span></label>
             ${srvSelectHtml({
               id: 'srv-inst',
-              ariaLabel: 'Связанная сборка',
+              ariaLabel: t('Связанная сборка', 'Linked instance'),
               value: existing?.instanceId || '',
               options: [
-                { value: '', label: 'Активная сборка' },
+                { value: '', label: t('Активная сборка', 'Active instance') },
                 ...instances.map((i) => ({ value: i.id, label: `${i.name} · ${i.loader} ${i.versionId}` })),
               ],
             })}
@@ -61,14 +65,14 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
         <div data-kind-fields></div>
 
         <div class="field" style="margin-top:4px">
-          <label class="field-label" for="srv-notes">Заметка <span class="optional">необязательно</span></label>
-          <input class="input" id="srv-notes" maxlength="240" placeholder="Например, whitelist у Димы, сборка v2" value="${esc(existing?.notes || '')}">
+          <label class="field-label" for="srv-notes">${t('Заметка', 'Note')} <span class="optional">${t('необязательно', 'optional')}</span></label>
+          <input class="input" id="srv-notes" maxlength="240" placeholder="${t('Например, whitelist у Димы, сборка v2', 'e.g., whitelist with Alex, pack v2')}" value="${esc(existing?.notes || '')}">
         </div>
 
         <p class="field-error" data-form-error hidden></p>
         <footer class="modal-foot">
-          <button type="button" class="btn btn-quiet" data-close>Отмена</button>
-          <button type="submit" class="btn btn-primary" data-submit>${icon('check', 15)} ${existing ? 'Сохранить' : 'Добавить'}</button>
+          <button type="button" class="btn btn-quiet" data-close>${t('Отмена', 'Cancel')}</button>
+          <button type="submit" class="btn btn-primary" data-submit>${icon('check', 15)} ${existing ? t('Сохранить', 'Save') : t('Добавить', 'Add')}</button>
         </footer>
       </form>`,
   });
@@ -81,88 +85,88 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
   const renderKindFields = () => {
     const hasTok = Boolean(existing?.hasToken && existing?.kind === kind);
     if (kind === 'companion') {
-      extraWrap.innerHTML = `<div class="notice" style="margin-top:10px">${icon('info', 16)}<div>У <strong>Aternos</strong> нет официального API (правила запрещают боты и обход защиты). В этом режиме работают пинг, быстрый вход, разбор киков, сверка модов с <strong>.mrpack / JSON</strong>, докачка недостающего на ПК и экспорт только серверных модов (без Sodium/Iris).</div></div>`;
+      extraWrap.innerHTML = `<div class="notice" style="margin-top:10px">${icon('info', 16)}<div>${t('У <strong>Aternos</strong> нет официального API (правила запрещают боты и обход защиты). В этом режиме работают пинг, быстрый вход, разбор киков, сверка модов с <strong>.mrpack / JSON</strong>, докачка недостающего на ПК и экспорт только серверных модов (без Sodium/Iris).', '<strong>Aternos</strong> has no official API (its rules forbid bots and protection bypasses). This mode supports ping, quick join, kick diagnosis, mod sync via <strong>.mrpack / JSON</strong>, auto-installing missing mods locally, and exporting server-only mods (excluding Sodium/Iris).')}</div></div>`;
       return;
     }
     if (kind === 'exaroton') {
       extraWrap.innerHTML = `<div class="srv-props-grid" style="margin-top:4px">
         <div class="field field-full">
-          <label class="field-label" for="srv-token">API-токен exaroton ${hasTok ? '<span class="optional">сохранён (DPAPI) — оставьте пустым, чтобы не менять</span>' : ''}</label>
+          <label class="field-label" for="srv-token">${t('API-токен exaroton', 'exaroton API token')} ${hasTok ? `<span class="optional">${t('сохранён (DPAPI) — оставьте пустым, чтобы не менять', 'saved (DPAPI) — leave blank to keep')}</span>` : ''}</label>
           <div class="srv-token-row">
-            <input class="input" id="srv-token" type="password" placeholder="${hasTok ? '••••••••••••••••' : 'Токен из exaroton.com/account/'}" autocomplete="off">
-            <button type="button" class="btn btn-ghost btn-sm" data-exaroton-fetch>${icon('refresh', 13)} Найти серверы</button>
+            <input class="input" id="srv-token" type="password" placeholder="${hasTok ? '••••••••••••••••' : t('Токен из exaroton.com/account/', 'Token from exaroton.com/account/')}" autocomplete="off">
+            <button type="button" class="btn btn-ghost btn-sm" data-exaroton-fetch>${icon('refresh', 13)} ${t('Найти серверы', 'Find servers')}</button>
           </div>
           <div class="srv-import-list" data-exaroton-list hidden></div>
         </div>
         <div class="field">
-          <label class="field-label" for="srv-remote-id">ID сервера exaroton</label>
-          <input class="input" id="srv-remote-id" placeholder="Заполнится кнопкой выше" value="${esc(existing?.remoteId || '')}" spellcheck="false">
+          <label class="field-label" for="srv-remote-id">${t('ID сервера exaroton', 'exaroton server ID')}</label>
+          <input class="input" id="srv-remote-id" placeholder="${t('Заполнится кнопкой выше', 'Filled by the button above')}" value="${esc(existing?.remoteId || '')}" spellcheck="false">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-remote-dir">Папка на сервере</label>
+          <label class="field-label" for="srv-remote-dir">${t('Папка на сервере', 'Server folder')}</label>
           <input class="input" id="srv-remote-dir" placeholder="mods" value="${esc(existing?.remoteDir || 'mods')}" spellcheck="false">
         </div>
       </div>
-      ${hasTok ? `<label class="checkbox-row" style="margin-top:8px"><input type="checkbox" id="srv-clear-token"> Удалить сохранённый токен</label>` : ''}`;
+      ${hasTok ? `<label class="checkbox-row" style="margin-top:8px"><input type="checkbox" id="srv-clear-token"> ${t('Удалить сохранённый токен', 'Remove saved token')}</label>` : ''}`;
       return;
     }
     if (kind === 'pterodactyl') {
       extraWrap.innerHTML = `<div class="srv-props-grid" style="margin-top:10px">
         <div class="field field-full">
-          <label class="field-label" for="srv-panel-url">HTTPS-адрес панели Pterodactyl</label>
+          <label class="field-label" for="srv-panel-url">${t('HTTPS-адрес панели Pterodactyl', 'Pterodactyl panel HTTPS URL')}</label>
           <input class="input" id="srv-panel-url" placeholder="https://panel.example.com" value="${esc(existing?.panelUrl || '')}" spellcheck="false">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-remote-id">Короткий ID сервера</label>
-          <input class="input" id="srv-remote-id" placeholder="Например, a1b2c3d4" value="${esc(existing?.remoteId || '')}" spellcheck="false">
+          <label class="field-label" for="srv-remote-id">${t('Короткий ID сервера', 'Short server ID')}</label>
+          <input class="input" id="srv-remote-id" placeholder="${t('Например, a1b2c3d4', 'e.g., a1b2c3d4')}" value="${esc(existing?.remoteId || '')}" spellcheck="false">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-remote-dir">Папка на сервере</label>
+          <label class="field-label" for="srv-remote-dir">${t('Папка на сервере', 'Server folder')}</label>
           <input class="input" id="srv-remote-dir" placeholder="mods" value="${esc(existing?.remoteDir || 'mods')}" spellcheck="false">
         </div>
         <div class="field field-full">
-          <label class="field-label" for="srv-token">Client API ключ ${hasTok ? '<span class="optional">сохранён (DPAPI)</span>' : ''}</label>
+          <label class="field-label" for="srv-token">${t('Client API ключ', 'Client API key')} ${hasTok ? `<span class="optional">${t('сохранён (DPAPI)', 'saved (DPAPI)')}</span>` : ''}</label>
           <input class="input" id="srv-token" type="password" placeholder="${hasTok ? '••••••••••••••••' : 'ptlc_...'}" autocomplete="off">
         </div>
       </div>
-      ${hasTok ? `<label class="checkbox-row" style="margin-top:8px"><input type="checkbox" id="srv-clear-token"> Удалить сохранённый ключ</label>` : ''}`;
+      ${hasTok ? `<label class="checkbox-row" style="margin-top:8px"><input type="checkbox" id="srv-clear-token"> ${t('Удалить сохранённый ключ', 'Remove saved key')}</label>` : ''}`;
       return;
     }
     if (kind === 'sftp') {
       extraWrap.innerHTML = `<div class="srv-props-grid" style="margin-top:10px">
         <div class="field">
-          <label class="field-label" for="srv-sftp-host">SFTP-хост</label>
+          <label class="field-label" for="srv-sftp-host">${t('SFTP-хост', 'SFTP host')}</label>
           <input class="input" id="srv-sftp-host" placeholder="sftp.host.com" value="${esc(existing?.sftpHost || '')}" spellcheck="false">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-sftp-port">Порт</label>
+          <label class="field-label" for="srv-sftp-port">${t('Порт', 'Port')}</label>
           <input class="input" id="srv-sftp-port" type="number" min="1" max="65535" value="${esc(existing?.sftpPort || 22)}">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-sftp-user">Пользователь</label>
+          <label class="field-label" for="srv-sftp-user">${t('Пользователь', 'Username')}</label>
           <input class="input" id="srv-sftp-user" placeholder="mc_user" value="${esc(existing?.sftpUser || '')}" spellcheck="false">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-remote-dir">Удалённая папка</label>
+          <label class="field-label" for="srv-remote-dir">${t('Удалённая папка', 'Remote folder')}</label>
           <input class="input" id="srv-remote-dir" placeholder="mods" value="${esc(existing?.remoteDir || 'mods')}" spellcheck="false">
         </div>
         <div class="field field-full">
-          <label class="field-label" for="srv-sftp-key">Приватный SSH-ключ (OpenSSH)</label>
+          <label class="field-label" for="srv-sftp-key">${t('Приватный SSH-ключ (OpenSSH)', 'Private SSH key (OpenSSH)')}</label>
           <div class="srv-token-row">
             <input class="input" id="srv-sftp-key" placeholder="C:\\Users\\...\\.ssh\\id_ed25519" value="${esc(existing?.sftpKeyPath || '')}" spellcheck="false">
-            <button type="button" class="btn btn-ghost btn-sm" data-pick-key>${icon('key', 13)} Выбрать</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-pick-key>${icon('key', 13)} ${t('Выбрать', 'Choose')}</button>
           </div>
-          <p class="field-hint">Используется системный <code>sftp.exe</code> без хранения пароля.</p>
+          <p class="field-hint">${t('Используется системный <code>sftp.exe</code> без хранения пароля.', 'Uses system <code>sftp.exe</code> with no password stored.')}</p>
         </div>
       </div>`;
       return;
     }
     if (kind === 'folder') {
       extraWrap.innerHTML = `<div class="field" style="margin-top:10px">
-        <label class="field-label" for="srv-local-dir">Путь к папке <code>mods</code> сервера</label>
+        <label class="field-label" for="srv-local-dir">${t('Путь к папке <code>mods</code> сервера', 'Path to server <code>mods</code> folder')}</label>
         <div class="srv-token-row">
           <input class="input" id="srv-local-dir" placeholder="D:\\MinecraftServer\\mods" value="${esc(existing?.localModsDir || '')}" spellcheck="false">
-          <button type="button" class="btn btn-ghost btn-sm" data-pick-folder>${icon('folder', 13)} Обзор</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick-folder>${icon('folder', 13)} ${t('Обзор', 'Browse')}</button>
         </div>
       </div>`;
       return;
@@ -173,32 +177,32 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
       const defMem = existing?.localMemoryMb || 2048;
       extraWrap.innerHTML = `<div class="srv-props-grid" style="margin-top:10px">
         <div class="field">
-          <label class="field-label" for="srv-local-sw">Ядро</label>
+          <label class="field-label" for="srv-local-sw">${t('Ядро', 'Software')}</label>
           ${srvSelectHtml({
             id: 'srv-local-sw',
-            ariaLabel: 'Ядро локального сервера',
+            ariaLabel: t('Ядро локального сервера', 'Local server software'),
             value: defSw,
             options: [
-              { value: 'fabric', label: 'Fabric (моды)' },
-              { value: 'paper', label: 'Paper (плагины)' },
+              { value: 'fabric', label: t('Fabric (моды)', 'Fabric (mods)') },
+              { value: 'paper', label: t('Paper (плагины)', 'Paper (plugins)') },
               { value: 'vanilla', label: 'Vanilla (Mojang)' },
             ],
           })}
         </div>
         <div class="field">
-          <label class="field-label" for="srv-local-mc">Версия Minecraft</label>
+          <label class="field-label" for="srv-local-mc">${t('Версия Minecraft', 'Minecraft version')}</label>
           <input class="input" id="srv-local-mc" placeholder="1.21.1" value="${esc(defMc)}" spellcheck="false">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-local-mem">Память сервера (МБ)</label>
+          <label class="field-label" for="srv-local-mem">${t('Память сервера (МБ)', 'Server memory (MB)')}</label>
           <input class="input" id="srv-local-mem" type="number" min="512" max="16384" step="512" value="${esc(defMem)}">
         </div>
         <div class="field">
-          <label class="field-label" for="srv-remote-dir">Папка контента</label>
+          <label class="field-label" for="srv-remote-dir">${t('Папка контента', 'Content folder')}</label>
           <input class="input" id="srv-remote-dir" value="${esc(existing?.remoteDir || (defSw === 'paper' ? 'plugins' : 'mods'))}" spellcheck="false">
         </div>
       </div>
-      <p class="field-hint" style="margin-top:6px">После создания перейдите во вкладку «Настройки», примите EULA и нажмите «Подготовить ядро». Для игры с друзьями по сети можно поставить <code>e4mc</code> или открыть порт 25565.</p>`;
+      <p class="field-hint" style="margin-top:6px">${t('После создания перейдите во вкладку «Настройки», примите EULA и нажмите «Подготовить ядро». Для игры с друзьями по сети можно поставить <code>e4mc</code> или открыть порт 25565.', 'After creating, open the “Settings” tab, accept the EULA, and click “Prepare server”. To play online with friends, install <code>e4mc</code> or forward port 25565.')}</p>`;
     }
   };
 
@@ -228,7 +232,7 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
     const pickFolderBtn = event.target.closest('[data-pick-folder]');
     if (pickFolderBtn) {
       try {
-        const chosen = await ctx.api.invoke('pick_folder_for_server', { title: 'Выберите папку mods сервера' });
+        const chosen = await ctx.api.invoke('pick_folder_for_server', { title: t('Выберите папку mods сервера', 'Select the server mods folder') });
         if (chosen) el.querySelector('#srv-local-dir').value = chosen;
       } catch (e) {
         ctx.toast(normalizeError(e), 'error');
@@ -259,7 +263,7 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
         });
         if (!servers.length) {
           listEl.hidden = false;
-          listEl.innerHTML = `<div class="field-hint">На этом аккаунте exaroton серверов не найдено.</div>`;
+          listEl.innerHTML = `<div class="field-hint">${t('На этом аккаунте exaroton серверов не найдено.', 'No servers found on this exaroton account.')}</div>`;
         } else {
           listEl.hidden = false;
           listEl.innerHTML = servers
@@ -296,12 +300,12 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
     const notes = el.querySelector('#srv-notes')?.value.trim() || '';
 
     if (!name) {
-      errEl.textContent = 'Введите название сервера.';
+      errEl.textContent = t('Введите название сервера.', 'Enter a server name.');
       errEl.hidden = false;
       return;
     }
     if (!address) {
-      errEl.textContent = 'Введите адрес сервера.';
+      errEl.textContent = t('Введите адрес сервера.', 'Enter a server address.');
       errEl.hidden = false;
       return;
     }
@@ -336,7 +340,7 @@ export function openServerModal(ctx, existing = null, onSaved = null, defaultKin
       });
       ctx.applyBootstrap(data);
       ctx.closeModal();
-      ctx.toast(existing ? 'Сервер обновлён.' : `Сервер «${name}» добавлен.`, 'success', 3200);
+      ctx.toast(existing ? t('Сервер обновлён.', 'Server updated.') : t(`Сервер «${name}» добавлен.`, `Server “${name}” added.`), 'success', 3200);
       onSaved?.(address, data);
     } catch (error) {
       errEl.textContent = normalizeError(error);

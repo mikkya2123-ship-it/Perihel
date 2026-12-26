@@ -32,7 +32,7 @@ html[data-theme='minecraft'] body {
   font-family: var(--font-ui);
   font-size: 13px;
   line-height: 1.5;
-  text-shadow: 1.5px 1.5px 0 rgba(0, 0, 0, 0.7);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.72);
   -webkit-font-smoothing: none;
 }
 
@@ -45,8 +45,8 @@ html[data-theme='minecraft'] ::selection {
 /* Shell */
 
 html[data-theme='minecraft'] .app-shell {
-  grid-template-columns: 75px minmax(0, 1fr);
-  background: #1b1209 var(--mc-dirt);
+  grid-template-columns: 76px minmax(0, 1fr);
+  background: #140d07 var(--mc-dirt);
   background-size: 64px 64px;
 }
 
@@ -138,7 +138,7 @@ html[data-theme='minecraft'] .nav-item {
   color: #e8e8e8;
   font: 500 12.5px/1.2 var(--font-ui);
   gap: 0;
-  text-shadow: 1.5px 1.5px 0 rgba(0, 0, 0, 0.65);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.72);
   transition: background 0.15s, color 0.15s, box-shadow 0.1s, gap 0.3s var(--ease);
 }
 
@@ -275,9 +275,13 @@ html[data-theme='minecraft'] .main {
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: #1b1209 var(--mc-dirt);
-  background-size: 64px 64px;
-  box-shadow: none;
+  background:
+    radial-gradient(640px 440px at 78% 30%, rgba(255, 194, 108, 0.08), transparent 68%),
+    radial-gradient(960px 640px at 18% 12%, rgba(0, 0, 0, 0.34), transparent 72%),
+    linear-gradient(180deg, rgba(14, 9, 5, 0.62) 0%, rgba(12, 8, 4, 0.72) 100%),
+    #140d07 var(--mc-dirt);
+  background-size: auto, auto, auto, 64px 64px;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.38);
 }
 
 html[data-theme='minecraft'] .main-scrollbar {
@@ -324,7 +328,7 @@ html[data-theme='minecraft'] :is(h1, h2, h3, h4, .view-head h1, .modal-title, .e
   font-family: var(--font-display);
   letter-spacing: 0;
   color: #ffffff;
-  text-shadow: 2.5px 2.5px 0 #3c3c3c;
+  text-shadow: 2px 2px 0 #3c3c3c;
 }
 
 html[data-theme='minecraft'] .view-head h1 {
@@ -360,8 +364,8 @@ html[data-theme='minecraft'] :is(.btn, .icon-btn, .input, .textarea, .select, .c
 
 html[data-theme='minecraft'] .ic,
 html[data-theme='minecraft'] .loader-ic {
-  stroke-width: 2;
-  shape-rendering: crispEdges;
+  stroke-width: 1.85;
+  shape-rendering: geometricPrecision;
 }
 
 html[data-theme='minecraft'] :focus-visible {
@@ -476,7 +480,7 @@ html[data-theme='minecraft'] .link-btn {
   font: 500 11.5px/1.3 var(--font-ui);
   text-decoration-color: rgba(255, 229, 92, 0.6);
   text-underline-offset: 4px;
-  text-shadow: 1.5px 1.5px 0 rgba(0, 0, 0, 0.7);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.78);
 }
 
 html[data-theme='minecraft'] .link-btn:hover {
@@ -516,28 +520,28 @@ html[data-theme='minecraft'] .play-btn.lg {
   padding: 0 30px 0 22px;
   border: 3px solid #000000;
   border-radius: 0;
-  background: linear-gradient(180deg, #a9dc6f 0%, #73ab3e 42%, #4f8128 78%, #3d661d 100%);
+  background: linear-gradient(180deg, #98cf5c 0 38%, #679c35 38% 72%, #4c7825 72% 100%);
   color: #ffffff;
   font: 600 17px/1 var(--font-display);
   letter-spacing: 0.06em;
-  text-shadow: 2px 2px 0 #274510;
-  box-shadow: inset 3px 3px 0 rgba(255, 255, 255, 0.38), inset -3px -3px 0 rgba(0, 0, 0, 0.4);
+  text-shadow: 2px 2px 0 #24400e;
+  box-shadow: inset 3px 3px 0 #cdf0a2, inset -3px -3px 0 #2a4911;
   transform: none;
-  transition: filter 0.15s, color 0.15s, transform 0.08s;
+  transition: filter 0.14s, color 0.14s, transform 0.08s;
 }
 
 html[data-theme='minecraft'] body.glass-off .play-btn.lg:hover,
 html[data-theme='minecraft'] .play-btn.lg:hover {
-  background: linear-gradient(180deg, #b9e780 0%, #82bd4a 42%, #59902f 78%, #466f22 100%);
+  background: linear-gradient(180deg, #abdf6e 0 38%, #77b040 38% 72%, #598c2b 72% 100%);
   color: #ffffa0;
-  text-shadow: 2px 2px 0 #3a4a10;
-  filter: brightness(1.04);
+  text-shadow: 2px 2px 0 #2f4d13;
+  filter: none;
 }
 
 html[data-theme='minecraft'] body.glass-off .play-btn.lg:active,
 html[data-theme='minecraft'] .play-btn.lg:active {
   transform: translateY(2px);
-  box-shadow: inset 3px 3px 0 rgba(0, 0, 0, 0.38), inset -2px -2px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: inset 3px 3px 0 #2a4911, inset -3px -3px 0 #b8e484;
 }
 
 html[data-theme='minecraft'] .play-btn .play-ic,
@@ -670,7 +674,7 @@ html[data-theme='minecraft'] .spec-line > span {
 html[data-theme='minecraft'] .spec-line b {
   color: #ffff55;
   font-weight: 500;
-  text-shadow: 1.5px 1.5px 0 #3f3f00;
+  text-shadow: 1px 1px 0 #3f3f00;
 }
 
 html[data-theme='minecraft'] .spec-line .spec-running {
@@ -713,12 +717,12 @@ html[data-theme='minecraft'] .launch-meta {
   max-width: 560px;
   margin-top: 22px;
   padding: 12px 14px;
-  border: 3px solid #000000;
-  background: rgba(0, 0, 0, 0.55);
+  border: 2px solid #000000;
+  background: #232323;
   color: #ffffff;
   font-size: 11.5px;
   gap: 8px 28px;
-  box-shadow: inset 2px 2px 0 #333333, inset -2px -2px 0 #111111;
+  box-shadow: inset 2px 2px 0 #3f3f3f, inset -2px -2px 0 #121212;
 }
 
 html[data-theme='minecraft'] .launch-meta .meta-k {
@@ -749,9 +753,9 @@ html[data-theme='minecraft'] .skeleton-card,
 html[data-theme='minecraft'] .auth-block,
 html[data-theme='minecraft'] .device-box {
   background: #2e2e2e;
-  border: 3px solid #000000;
+  border: 2px solid #000000;
   color: #ffffff;
-  box-shadow: inset 2px 2px 0 #595959, inset -2px -2px 0 #1b1b1b;
+  box-shadow: inset 2px 2px 0 #555555, inset -2px -2px 0 #191919;
 }
 
 html[data-theme='minecraft'] .task-panel {
@@ -779,7 +783,7 @@ html[data-theme='minecraft'] .task-foot {
 html[data-theme='minecraft'] .task-percent {
   font: 600 13px/1 var(--font-display);
   color: #ffff55;
-  text-shadow: 1.5px 1.5px 0 #3f3f00;
+  text-shadow: 1px 1px 0 #3f3f00;
 }
 
 html[data-theme='minecraft'] .task-label {
@@ -815,23 +819,41 @@ html[data-theme='minecraft'] .empty-state {
   padding: 34px 30px;
 }
 
-/* Minecraft launch layout */
+/* Minecraft launch layout: collapse side column when shader is disabled,
+   showcase floating RTX voxel island when shader is enabled. */
 
-html[data-theme='minecraft'] .black-hole-stage {
+html[data-theme='minecraft'] .black-hole-stage:not(.is-mc-island) {
   display: none !important;
 }
 
-html[data-theme='minecraft'] .launch-grid {
+html[data-theme='minecraft'] .launch-grid:not(:has(.is-mc-island)) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-html[data-theme='minecraft'] .hole-col {
+html[data-theme='minecraft'] .launch-grid:not(:has(.is-mc-island)) .hole-col,
+html[data-theme='minecraft'] .launch-grid .hole-col:empty {
   display: none;
 }
 
-html[data-theme='minecraft'] .onboarding-hero {
+html[data-theme='minecraft'] .onboarding-hero:not(:has(.is-mc-island)) {
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
+}
+
+html[data-theme='minecraft'] .launch-grid:has(.is-mc-island) {
+  grid-template-columns: minmax(0, 0.96fr) minmax(380px, 1.04fr);
+  gap: 20px;
+}
+
+html[data-theme='minecraft'] .black-hole-stage.is-mc-island {
+  min-height: 410px;
+  gap: 4px;
+}
+
+html[data-theme='minecraft'] .black-hole-stage.is-mc-island .stage-caption {
+  color: #e4e4e4;
+  text-shadow: 1px 1px 0 #000000;
+  margin-top: -10px;
 }
 
 /* Lower launch panels and lists */
@@ -853,10 +875,10 @@ html[data-theme='minecraft'] .instance-row,
 html[data-theme='minecraft'] .pick-row,
 html[data-theme='minecraft'] .mod-row,
 html[data-theme='minecraft'] .installed-row {
-  border: 3px solid #000000;
+  border: 2px solid #000000;
   background: #2e2e2e;
   color: #ffffff;
-  box-shadow: inset 2px 2px 0 #595959, inset -2px -2px 0 #1b1b1b;
+  box-shadow: inset 2px 2px 0 #555555, inset -2px -2px 0 #191919;
 }
 
 html[data-theme='minecraft'] :is(.pick-instance, .instance-row, .mod-row, .installed-row):hover {
@@ -1063,7 +1085,7 @@ html[data-theme='minecraft'] .chip-select select {
   background: linear-gradient(180deg, #a2a2a2, #7d7d7d 48%, #636363);
   color: #ffffff;
   font: 500 11.5px/1 var(--font-ui);
-  text-shadow: 1.5px 1.5px 0 #3a3a3a;
+  text-shadow: 1px 1px 0 #3a3a3a;
   box-shadow: inset 2px 2px 0 #d0d0d0, inset -2px -2px 0 #454545;
 }
 
@@ -1085,7 +1107,7 @@ html[data-theme='minecraft'] .target-select select {
   background: linear-gradient(180deg, #a2a2a2, #7d7d7d 48%, #636363);
   color: #ffffff;
   font: 500 11.5px/1 var(--font-ui);
-  text-shadow: 1.5px 1.5px 0 #3a3a3a;
+  text-shadow: 1px 1px 0 #3a3a3a;
   box-shadow: inset 2px 2px 0 #d0d0d0, inset -2px -2px 0 #454545;
 }
 
@@ -1273,7 +1295,7 @@ html[data-theme='minecraft'] .logs-head {
   color: #ffffff;
   font-family: var(--font-ui);
   font-size: 11px;
-  text-shadow: 1.5px 1.5px 0 #111111;
+  text-shadow: 1px 1px 0 #111111;
 }
 
 html[data-theme='minecraft'] .logs-head span:last-child {
@@ -1533,7 +1555,7 @@ html[data-theme='minecraft'] .memory-range .range-end {
 html[data-theme='minecraft'] .memory-readout {
   font: 600 12px/1 var(--font-display);
   color: #ffff55;
-  text-shadow: 1.5px 1.5px 0 #3f3f00;
+  text-shadow: 1px 1px 0 #3f3f00;
 }
 
 /* Modals, drawers, toasts and comboboxes */
@@ -1560,7 +1582,7 @@ html[data-theme='minecraft'] .modal-title,
 html[data-theme='minecraft'] .drawer-hero h2 {
   color: #ffffff;
   font-family: var(--font-display);
-  text-shadow: 2.5px 2.5px 0 #3c3c3c;
+  text-shadow: 2px 2px 0 #3c3c3c;
 }
 
 html[data-theme='minecraft'] .modal-sub,
@@ -1787,7 +1809,7 @@ html[data-theme='minecraft'] .loader-opt label {
   background: #333333;
   color: #e0e0e0;
   box-shadow: inset 2px 2px 0 #555555, inset -2px -2px 0 #191919;
-  text-shadow: 1.5px 1.5px 0 rgba(0, 0, 0, 0.65);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.72);
 }
 
 html[data-theme='minecraft'] .loader-opt label:hover {
@@ -1893,7 +1915,7 @@ html[data-theme='minecraft'] .field-error {
 @media (max-width: 860px) {
   html[data-theme='minecraft'] .app-shell,
   html[data-theme='minecraft'] .app-shell.rail-expanded {
-    grid-template-columns: 75px minmax(0, 1fr);
+    grid-template-columns: 76px minmax(0, 1fr);
   }
   html[data-theme='minecraft'] .nav-item,
   html[data-theme='minecraft'] .app-shell.rail-expanded .nav-item {
@@ -1910,6 +1932,70 @@ html[data-theme='minecraft'] .field-error {
   html[data-theme='minecraft'] .titlebar-brand {
     gap: 6px;
   }
+}
+
+@media (max-width: 980px) {
+  html[data-theme='minecraft'] .launch-grid:has(.is-mc-island) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Newer components unified into crisp square Minecraft geometry */
+
+html[data-theme='minecraft'] :is(.server-card, .servers-empty, .skin-card, .skin-flat-card, .skins-active-bar, .settings-window, .srv-panel, .srv-card, .srv-stat-card, .crash-card, .crash-banner, .preflight-banner) {
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: #2b2b2b;
+  color: #ffffff;
+  box-shadow: inset 2px 2px 0 #505050, inset -2px -2px 0 #171717;
+}
+
+html[data-theme='minecraft'] :is(.server-card:hover, .skin-card:hover, .srv-row:hover) {
+  background: #373737;
+  box-shadow: inset 2px 2px 0 #626262, inset -2px -2px 0 #1e1e1e;
+}
+
+html[data-theme='minecraft'] .server-fav {
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: #1a1a1a;
+  box-shadow: inset 2px 2px 0 #3f3f3f, inset -2px -2px 0 #000000;
+  image-rendering: pixelated;
+}
+
+html[data-theme='minecraft'] .server-dot {
+  border-radius: 0;
+  border: 1px solid #000000;
+}
+
+html[data-theme='minecraft'] :is(.skin-chip, .mem-preset-btn, .srv-badge, .srv-pill) {
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: #343434;
+  color: #e4e4e4;
+  box-shadow: inset 2px 2px 0 #565656, inset -2px -2px 0 #181818;
+}
+
+html[data-theme='minecraft'] :is(.skin-chip.is-on, .mem-preset-btn.is-active) {
+  background: #4e7d2b;
+  color: #ffffa0;
+  box-shadow: inset 2px 2px 0 #86b85c, inset -2px -2px 0 #203a12;
+}
+
+html[data-theme='minecraft'] .mem-preset-btn:hover {
+  background: #454545;
+  color: #ffffa0;
+}
+
+html[data-theme='minecraft'] .settings-window-head {
+  border-bottom: 2px solid #000000;
+  padding-bottom: 12px;
+}
+
+html[data-theme='minecraft'] .notice-offline {
+  background: #272727;
+  border: 2px solid #000000;
+  box-shadow: inset 2px 2px 0 #4d4d4d, inset -2px -2px 0 #141414;
 }
 
 @media (max-width: 640px) {

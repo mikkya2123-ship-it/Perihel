@@ -808,8 +808,7 @@ pub async fn install_mod(
     version_id: &str,
     progress: &Progress,
 ) -> AppResult<InstalledMod> {
-    let proj = project(project_id).await?;
-    let version = version_by_id(version_id).await?;
+    let (proj, version) = tokio::try_join!(project(project_id), version_by_id(version_id))?;
     if !version.project_id.eq_ignore_ascii_case(&proj.id) {
         return Err(AppError::msg(
             "Выбранная версия не принадлежит этому проекту Modrinth",
@@ -1569,8 +1568,9 @@ pub async fn apply_modpack(
                 }
             }
         })
-        .buffer_unordered(8);
+        .buffer_unordered(24);
     while stream.next().await.is_some() {}
+    crate::core::http::save_verified_cache();
     if let Some(err) = first_error.lock().ok().and_then(|g| g.clone()) {
         return Err(AppError::msg(format!("Ошибка загрузки файлов модпака: {err}")));
     }
@@ -1726,7 +1726,7 @@ pub async fn check_mod_updates(paths: &Paths, instance: &Instance) -> AppResult<
                 })
             }
         })
-        .buffer_unordered(6);
+        .buffer_unordered(16);
 
     while let Some(item) = results.next().await {
         if let Some(upd) = item {
@@ -1802,26 +1802,129 @@ pub async fn update_all_mods(
         }
     }
 
+    // Pre-fetch metadata and download all updated files in parallel, then commit tracked JSON once.
     let total = updates.len() as u64;
-    let mut updated_count = 0usize;
+    progress.stage("mod", &format!("Обновляем моды ({total})…"), total);
+    struct PreparedUpdate {
+        upd: ModUpdateCandidate,
+        proj: ModrinthProject,
+        version: ModrinthVersion,
+        file: ModrinthFile,
+        filename: String,
+        folder: &'static str,
+        dest: PathBuf,
+    }
     let mut skipped: Vec<String> = Vec::new();
-    for (idx, upd) in updates.iter().enumerate() {
-        progress.stage(
-            "mod",
-            &format!("Обновляем «{}» ({}/{})…", upd.title, idx + 1, total),
-            total,
-        );
-        progress.set_current(idx as u64);
-        match install_mod(paths, &instance.id, &upd.project_id, &upd.latest_version_id, progress).await {
-            Ok(rec) => {
-                updated_count += 1;
-                added_filenames.push((rec.project_type, rec.filename));
+    let mut ready_to_commit: Vec<PreparedUpdate> = Vec::new();
+    let quiet = Progress::none();
+    let mut dl_stream = stream::iter(updates.into_iter())
+        .map(|upd| {
+            let instance_dir = instance_dir.clone();
+            let quiet = quiet.clone();
+            async move {
+                let (proj, version) = tokio::try_join!(
+                    project(&upd.project_id),
+                    version_by_id(&upd.latest_version_id)
+                )
+                .map_err(|e| (upd.title.clone(), e.to_string()))?;
+                if !version.project_id.eq_ignore_ascii_case(&proj.id) {
+                    return Err((upd.title.clone(), "Версия не принадлежит проекту Modrinth".to_string()));
+                }
+                let folder = folder_for_type(&proj.project_type)
+                    .ok_or_else(|| (upd.title.clone(), "Неподдерживаемый тип контента".to_string()))?;
+                let file = version
+                    .primary_file()
+                    .ok_or_else(|| (upd.title.clone(), "У версии нет файлов для скачивания".to_string()))?
+                    .clone();
+                if !is_modrinth_cdn_url(&file.url) {
+                    return Err((upd.title.clone(), "Ссылка на файл не ведёт на CDN Modrinth".to_string()));
+                }
+                let filename = sanitize_filename(&file.filename)
+                    .map_err(|e| (upd.title.clone(), e.to_string()))?;
+                let target_dir = instance_dir.join(folder);
+                tokio::fs::create_dir_all(&target_dir)
+                    .await
+                    .map_err(|e| (upd.title.clone(), e.to_string()))?;
+                let dest = target_dir.join(&filename);
+                download_single(
+                    &file.url,
+                    &dest,
+                    if file.size > 0 { Some(file.size) } else { None },
+                    &file.hashes,
+                    &format!("Не удалось скачать «{}»", proj.title),
+                    &quiet,
+                )
+                .await
+                .map_err(|e| (upd.title.clone(), e.to_string()))?;
+                Ok(PreparedUpdate {
+                    upd,
+                    proj,
+                    version,
+                    file,
+                    filename,
+                    folder,
+                    dest,
+                })
             }
-            Err(e) => {
-                skipped.push(format!("{}: {e}", upd.title));
+        })
+        .buffer_unordered(12);
+
+    while let Some(res) = dl_stream.next().await {
+        match res {
+            Ok(item) => {
+                ready_to_commit.push(item);
+                progress.advance(1);
+            }
+            Err((title, msg)) => {
+                skipped.push(format!("{title}: {msg}"));
+                progress.advance(1);
             }
         }
     }
+
+    let mut mods = read_tracked_mods(&instance_dir);
+    let mut updated_count = 0usize;
+    for item in ready_to_commit {
+        let target_dir = instance_dir.join(item.folder);
+        if let Some(pos) = mods
+            .iter()
+            .position(|m| m.project_id == item.proj.id && m.project_type == item.proj.project_type)
+        {
+            let old = mods.remove(pos);
+            if old.filename != item.filename {
+                if let Ok(safe_old) = sanitize_filename(&old.filename) {
+                    if let Ok(old_path) = paths.safe_relative(&target_dir, &safe_old) {
+                        if old_path.is_file() {
+                            if item.proj.project_type == "mod" {
+                                let _ = move_to_disabled_mods(paths, &instance_dir, &safe_old);
+                            } else {
+                                let _ = tokio::fs::remove_file(&old_path).await;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let record = InstalledMod {
+            project_id: item.proj.id.clone(),
+            title: item.proj.title.clone(),
+            version_id: item.version.id.clone(),
+            version_number: item.version.version_number.clone(),
+            filename: item.filename.clone(),
+            project_type: item.proj.project_type.clone(),
+            icon_url: item.proj.icon_url.clone(),
+            installed_at: Utc::now().to_rfc3339(),
+            file_size: item.file.size,
+        };
+        added_filenames.push((record.project_type.clone(), record.filename.clone()));
+        mods.insert(0, record);
+        updated_count += 1;
+        let _ = (item.upd, item.dest);
+    }
+    if updated_count > 0 {
+        save_installed_mods(&instance_dir, &mods)?;
+    }
+    crate::core::http::save_verified_cache();
 
     let backup_info = ModBackupInfo {
         id: backup_id.clone(),
@@ -1930,7 +2033,7 @@ pub async fn install_preset_mods(
         });
     }
     let is_fabric_like = matches!(instance.loader.as_str(), "fabric" | "quilt");
-    let mut slugs: Vec<(&str, &str)> = Vec::new();
+    let mut slugs: Vec<(&'static str, &'static str)> = Vec::new();
     let mut seen = std::collections::HashSet::new();
     let mut push = |slug: &'static str, label: &'static str| {
         if seen.insert(slug) {
@@ -1976,21 +2079,44 @@ pub async fn install_preset_mods(
     let mut installed = Vec::new();
     let mut skipped = Vec::new();
     let total = slugs.len() as u64;
-    for (idx, (slug, label)) in slugs.into_iter().enumerate() {
+    progress.stage("mod", &format!("Подбираем набор модов ({total})…"), total);
+    let mc_ver = instance.version_id.clone();
+    let ldr = instance.loader.clone();
+    let mut resolved_presets: Vec<(String, String, Option<String>)> = Vec::new();
+    let owned_slugs: Vec<(String, String)> = slugs
+        .into_iter()
+        .map(|(s, l)| (s.to_string(), l.to_string()))
+        .collect();
+    let mut lookup_stream = stream::iter(owned_slugs)
+        .map(|(slug, label)| {
+            let mc_ver = mc_ver.clone();
+            let ldr = ldr.clone();
+            async move {
+                let ver_id = project_versions(&slug, &mc_ver, &ldr, "mod")
+                    .await
+                    .ok()
+                    .and_then(|versions| {
+                        versions
+                            .iter()
+                            .find(|v| v.version_type == "release")
+                            .or_else(|| versions.first())
+                            .map(|v| v.id.clone())
+                    });
+                (slug, label, ver_id)
+            }
+        })
+        .buffer_unordered(8);
+    while let Some(entry) = lookup_stream.next().await {
+        resolved_presets.push(entry);
+    }
+    for (idx, (slug, label, ver_id)) in resolved_presets.into_iter().enumerate() {
         progress.stage("mod", &format!("Ставим «{label}» ({}/{})…", idx + 1, total), total);
         progress.set_current(idx as u64);
-        let versions = match project_versions(slug, &instance.version_id, &instance.loader, "mod").await {
-            Ok(v) => v,
-            Err(_) => {
-                skipped.push(label.to_string());
-                continue;
-            }
-        };
-        let Some(ver) = versions.iter().find(|v| v.version_type == "release").or_else(|| versions.first()) else {
-            skipped.push(label.to_string());
+        let Some(ver_id) = ver_id else {
+            skipped.push(label);
             continue;
         };
-        match install_mod_with_deps(paths, instance, slug, &ver.id, progress).await {
+        match install_mod_with_deps(paths, instance, &slug, &ver_id, progress).await {
             Ok(titles) => {
                 for t in titles {
                     if !installed.contains(&t) {
@@ -1998,9 +2124,10 @@ pub async fn install_preset_mods(
                     }
                 }
             }
-            Err(_) => skipped.push(label.to_string()),
+            Err(_) => skipped.push(label),
         }
     }
+    crate::core::http::save_verified_cache();
     progress.done("Набор модов установлен");
     Ok(PresetOutcome { installed, skipped })
 }
