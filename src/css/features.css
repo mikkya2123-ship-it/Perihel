@@ -859,6 +859,10 @@ html[data-theme='newyear'] .inst-mod-chip.is-active {
   margin: 4px 0;
 }
 
+.update-progress[hidden] {
+  display: none;
+}
+
 .update-progress .task-bar {
   margin: 0;
 }

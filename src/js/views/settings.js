@@ -33,6 +33,39 @@ export function createSettingsView(ctx) {
   let initial = null;
   let dirty = false;
   let selectedTheme = 'observatory';
+  let cfStatus = { configured: false, source: 'none', loading: true };
+
+  function cfSourceText(source) {
+    if (source === 'saved') return t('Сохранён (DPAPI)', 'Saved (DPAPI)');
+    if (source === 'env') return t('HELIOS_CF_API_KEY', 'HELIOS_CF_API_KEY');
+    if (source === 'embedded') return t('Встроен в сборку', 'Built-in');
+    return t('Не настроен', 'Not configured');
+  }
+
+  function renderCfCardStatus() {
+    if (!rootEl) return;
+    const badge = rootEl.querySelector('[data-cf-status]');
+    const delBtn = rootEl.querySelector('[data-cf-delete]');
+    if (badge) {
+      badge.textContent = cfStatus.loading ? t('Проверяем…', 'Checking…') : cfSourceText(cfStatus.source);
+      badge.className = `tag ${cfStatus.configured ? 'tag-strong' : 'tag-cf-off'}`;
+    }
+    if (delBtn) delBtn.hidden = cfStatus.source !== 'saved';
+  }
+
+  async function loadCfStatus() {
+    try {
+      const res = await ctx.api.invoke('curseforge_status');
+      cfStatus = {
+        configured: Boolean(res?.configured),
+        source: res?.source || 'none',
+        loading: false,
+      };
+    } catch {
+      cfStatus = { configured: false, source: 'none', loading: false };
+    }
+    renderCfCardStatus();
+  }
 
   function styleRefs() {
     if (!rootEl) return null;
@@ -279,13 +312,29 @@ export function createSettingsView(ctx) {
             <h3>${t('Источники', 'Sources')}</h3>
             <p class="field-hint" style="margin-bottom:8px"><strong style="color:var(--soft);font-weight:500">Mojang</strong>: ${t('версии, клиент, библиотеки, ресурсы и Java runtime. Все файлы проверяются по SHA-1.', 'versions, client, libraries, assets, and Java runtime. All files verified with SHA-1.')}</p>
             <p class="field-hint" style="margin-bottom:8px"><strong style="color:var(--soft);font-weight:500">Fabric · Quilt · Forge · NeoForge</strong>: ${t('официальные метаданные и установщики загрузчиков.', 'official loader metadata and installers.')}</p>
-            <p class="field-hint"><strong style="color:var(--soft);font-weight:500">Modrinth</strong>: ${t('каталог SolsticeMods: поиск, версии, файлы и модпаки. Файлы проверяются по SHA-512.', 'SolsticeMods catalog: search, versions, files, and modpacks. Files verified with SHA-512.')}</p>
+            <p class="field-hint" style="margin-bottom:8px"><strong style="color:var(--soft);font-weight:500">Modrinth</strong>: ${t('каталог SolsticeMods: поиск, версии, файлы и модпаки. Файлы проверяются по SHA-512.', 'SolsticeMods catalog: search, versions, files, and modpacks. Files verified with SHA-512.')}</p>
+            <p class="field-hint"><strong style="color:var(--soft);font-weight:500">CurseForge</strong>: ${t('дополнительный каталог и автоисправление недостающих модов (по официальному API с вашим ключом). Файлы проверяются по SHA-1.', 'extra catalog and autofix fallback for missing mods (official API with your key). Files verified with SHA-1.')}</p>
+          </div>
+          <div class="storage-card cf-settings-card" id="settings-curseforge-card">
+            <div class="cf-settings-head">
+              <h3>CurseForge API</h3>
+              <span class="tag tag-cf-off" data-cf-status>${t('Проверяем…', 'Checking…')}</span>
+            </div>
+            <p class="field-hint" style="margin-bottom:10px">${t('Бесплатный ключ разработчика с console.curseforge.com открывает поиск, установку, обновления и автопочинку модов с CurseForge. Хранится зашифрованно через Windows DPAPI.', 'A free developer key from console.curseforge.com enables CurseForge search, installs, updates, and autofix fallback. Stored encrypted with Windows DPAPI.')}</p>
+            <label class="field-label" for="set-cf-key">${t('API-ключ (x-api-key)', 'API key (x-api-key)')}</label>
+            <input class="input" id="set-cf-key" type="password" autocomplete="off" spellcheck="false" placeholder="$2a$10$...">
+            <div class="cf-settings-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-cf-save>${icon('check', 13)} ${t('Сохранить', 'Save')}</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-cf-test>${icon('refresh', 13)} ${t('Проверить', 'Test')}</button>
+              <button type="button" class="btn btn-quiet btn-sm" data-cf-delete hidden>${icon('trash', 13)} ${t('Удалить', 'Remove')}</button>
+            </div>
+            <button type="button" class="link-btn cf-console-link" data-open-cf-console>${t('Ключ: console.curseforge.com', 'Key: console.curseforge.com')} ${icon('external', 12)}</button>
           </div>
           <div class="storage-card">
             <h3>${t('Обновления Helios', 'Helios updates')}</h3>
             <label class="field-label" for="set-update-repo" style="margin-top:6px">${t('GitHub-репозиторий релизов', 'GitHub releases repository')}</label>
             <input class="input" id="set-update-repo" autocomplete="off" spellcheck="false" placeholder="mikkya2123-ship-it/Helios-Releases" value="${esc(initial.updateRepo)}">
-            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.5')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.5')}” button in the titlebar.`)}</p>
+            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.6')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.6')}” button in the titlebar.`)}</p>
             <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" data-open-updater>${icon('refresh', 14)} ${t('Проверить сейчас', 'Check now')}</button>
           </div>
           <div class="storage-card">
@@ -301,8 +350,8 @@ export function createSettingsView(ctx) {
           </div>
           <div class="storage-card">
             <h3>${t('О приложении', 'About')}</h3>
-            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.5')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
-            <p class="about-line">${t('Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, Fabric, Quilt, Forge или NeoForge. Minecraft является товарным знаком Mojang Synergies AB.', 'Unofficial launcher. Not affiliated with Mojang Studios, Microsoft, Modrinth, Fabric, Quilt, Forge, or NeoForge. Minecraft is a trademark of Mojang Synergies AB.')}</p>
+            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.6')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
+            <p class="about-line">${t('Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge или NeoForge. Minecraft является товарным знаком Mojang Synergies AB.', 'Unofficial launcher. Not affiliated with Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge, or NeoForge. Minecraft is a trademark of Mojang Synergies AB.')}</p>
             <p class="about-line">${t('Приватность: токены Microsoft живут в памяти до закрытия окна, настройки и инстансы хранятся локально. Отправка обезличенных отчётов об ошибках отключается переключателем выше.', 'Privacy: Microsoft tokens live in memory until the window closes; settings and instances are stored locally. Anonymized error reports can be disabled using the toggle above.')}</p>
           </div>
         </aside>
@@ -372,10 +421,19 @@ export function createSettingsView(ctx) {
     });
     memNum.addEventListener('change', () => syncMem(memNum.value, true));
     root.querySelectorAll('input').forEach((inp) => {
-      if (inp === memRange || inp === memNum) return;
+      if (inp === memRange || inp === memNum || inp.id === 'set-cf-key') return;
       inp.addEventListener('input', updateDirty);
       inp.addEventListener('change', updateDirty);
     });
+    void loadCfStatus();
+    if (ctx.state.focusCurseForgeSettings) {
+      ctx.state.focusCurseForgeSettings = false;
+      requestAnimationFrame(() => {
+        const card = root.querySelector('#settings-curseforge-card');
+        card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        root.querySelector('#set-cf-key')?.focus?.({ preventScroll: true });
+      });
+    }
 
     root.addEventListener('click', async (event) => {
       if (!event.target.closest('[data-style-picker]') && styleRefs()?.picker?.classList.contains('is-open')) {
@@ -418,6 +476,65 @@ export function createSettingsView(ctx) {
       }
       if (btn.matches('[data-open-updater]')) {
         ctx.openChangelogModal?.();
+        return;
+      }
+      if (btn.matches('[data-open-cf-console]')) {
+        void ctx.openExternal('https://console.curseforge.com/');
+        return;
+      }
+      if (btn.matches('[data-cf-save]')) {
+        const inp = rootEl?.querySelector('#set-cf-key');
+        const val = inp?.value.trim() || '';
+        if (!val) {
+          ctx.toast(t('Вставьте API-ключ CurseForge.', 'Paste your CurseForge API key.'), 'info');
+          return;
+        }
+        btn.disabled = true;
+        const orig = btn.innerHTML;
+        btn.innerHTML = `${icon('refresh', 13, 'spin')} ${t('Проверяем…', 'Verifying…')}`;
+        try {
+          const res = await ctx.api.invoke('save_curseforge_key', { apiKey: val });
+          cfStatus = { configured: Boolean(res?.configured), source: res?.source || 'none', loading: false };
+          if (inp) inp.value = '';
+          renderCfCardStatus();
+          ctx.toast(t('API-ключ CurseForge проверен и сохранён.', 'CurseForge API key verified and saved.'), 'success', 4200);
+        } catch (err) {
+          ctx.toast(normalizeError(err), 'error', 6500);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
+        return;
+      }
+      if (btn.matches('[data-cf-test]')) {
+        const inp = rootEl?.querySelector('#set-cf-key');
+        const val = inp?.value.trim() || '';
+        btn.disabled = true;
+        const orig = btn.innerHTML;
+        btn.innerHTML = `${icon('refresh', 13, 'spin')} ${t('Проверяем…', 'Testing…')}`;
+        try {
+          await ctx.api.invoke('test_curseforge_key', { apiKey: val || null });
+          ctx.toast(t('Ключ CurseForge работает.', 'CurseForge key is valid.'), 'success', 3200);
+        } catch (err) {
+          ctx.toast(normalizeError(err), 'error', 6000);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
+        return;
+      }
+      if (btn.matches('[data-cf-delete]')) {
+        btn.disabled = true;
+        try {
+          const res = await ctx.api.invoke('delete_curseforge_key');
+          cfStatus = { configured: Boolean(res?.configured), source: res?.source || 'none', loading: false };
+          renderCfCardStatus();
+          ctx.toast(t('Сохранённый ключ CurseForge удалён.', 'Saved CurseForge key removed.'), 'info', 3000);
+        } catch (err) {
+          ctx.toast(normalizeError(err), 'error');
+        } finally {
+          btn.disabled = false;
+        }
         return;
       }
       if (btn.matches('[data-preview-telemetry]')) {

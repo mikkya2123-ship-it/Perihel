@@ -19,6 +19,35 @@ import {
 
 const LOADER_TYPES = new Set(['mod', 'modpack']);
 const PROJECT_TYPES = ['mod', 'modpack', 'shader', 'resourcepack', 'datapack'];
+const CATALOG_SOURCES = ['all', 'modrinth', 'curseforge'];
+
+function isCfId(id) {
+  return String(id || '').startsWith('cf:');
+}
+
+function sourceLabel(src) {
+  if (src === 'curseforge') return 'CurseForge';
+  if (src === 'modrinth') return 'Modrinth';
+  return t('Все', 'All');
+}
+
+function sourceBadgeHtml(hit) {
+  const src = hit?.source || (isCfId(hit?.projectId || hit?.id) ? 'curseforge' : 'modrinth');
+  if (src === 'curseforge') {
+    return '<span class="tag tag-source tag-cf" title="CurseForge">CF</span>';
+  }
+  if (src === 'modrinth') {
+    return '<span class="tag tag-source tag-mr" title="Modrinth">MR</span>';
+  }
+  return '';
+}
+
+function versionDownloadBlocked(version) {
+  if (!version) return false;
+  if (!isCfId(version.projectId || version.id)) return false;
+  const file = (version.files || []).find((f) => f.primary) || (version.files || [])[0];
+  return !file || !String(file.url || '').trim();
+}
 
 function searchScopeRu(type) {
   return ({
@@ -67,8 +96,8 @@ function catalogErrorText(message) {
   const text = String(message || '').replace(/\s+/g, ' ').trim();
   if (/error sending request|failed to connect|timed out|время ожидания|connection refused|dns/i.test(text)) {
     return t(
-      'Не удалось связаться с каталогом Modrinth. Проверьте подключение к интернету и повторите запрос.',
-      'Could not reach the Modrinth catalog. Check your internet connection and try again.'
+      'Не удалось связаться с каталогом модов. Проверьте подключение к интернету и повторите запрос.',
+      'Could not reach the mod catalog. Check your internet connection and try again.'
     );
   }
   return text.replace(/https?:\/\/\S+/g, t('адрес каталога', 'catalog URL')).slice(0, 500);
@@ -92,6 +121,22 @@ export function createModsView(ctx) {
   const loadingIds = new Set();
 
   const state = ctx.state.mods;
+  if (!state.source) state.source = 'all';
+  let cfStatus = { configured: false, source: 'none', checked: false };
+
+  async function refreshCfStatus() {
+    try {
+      const res = await ctx.api.invoke('curseforge_status');
+      cfStatus = {
+        configured: Boolean(res?.configured),
+        source: res?.source || 'none',
+        checked: true,
+      };
+    } catch {
+      cfStatus = { configured: false, source: 'none', checked: true };
+    }
+    return cfStatus;
+  }
 
   function syncInstalledBadge() {
     if (!rootEl?.isConnected) return;
@@ -125,7 +170,7 @@ export function createModsView(ctx) {
     return `<header class="view-head reveal" style="--i:0">
       <div>
         <h1>SolsticeMods</h1>
-        <p>${t('Живой каталог Modrinth: моды, модпаки, шейдеры и ресурспаки. Показываем только то, что совместимо с выбранным инстансом, и ставим файлы в его папку.', 'Live Modrinth catalog: mods, modpacks, shaders, and resource packs. Only content compatible with the selected instance is shown and installed into its folder.')}</p>
+        <p>${t('Единый каталог Modrinth и CurseForge: моды, модпаки, шейдеры и ресурспаки. Показываем только совместимое с выбранным инстансом и ставим файлы в его папку.', 'Unified Modrinth & CurseForge catalog: mods, modpacks, shaders, and resource packs. Shows only content compatible with the selected instance and installs into its folder.')}</p>
       </div>
     </header>`;
   }
@@ -164,13 +209,18 @@ export function createModsView(ctx) {
     const installedCount = (inst && ctx.state.installedMods.get(inst.id)?.length) || 0;
     const browse = state.projectType !== 'installed';
     return `<div class="mods-controls reveal" style="--i:1">
-      <div class="browse-bar" style="margin-bottom:12px">
+      <div class="browse-bar mods-tabs-row" style="margin-bottom:12px">
         <div class="subtabs" role="tablist" aria-label="${t('Тип контента', 'Content type')}">
           ${PROJECT_TYPES.map(
             (type) => `<button type="button" class="subtab${state.projectType === type ? ' active' : ''}" role="tab" aria-selected="${state.projectType === type}" data-type="${type}">${typeLabelPlural(type)}</button>`
           ).join('')}
           <button type="button" class="subtab${state.projectType === 'installed' ? ' active' : ''}" role="tab" aria-selected="${state.projectType === 'installed'}" data-type="installed">${t('Установленные', 'Installed')}${installedCount ? ` <span class="count">${installedCount}</span>` : ''}</button>
         </div>
+        ${browse ? `<div class="subtabs source-subtabs" role="tablist" aria-label="${t('Источник каталога', 'Catalog source')}">
+          ${CATALOG_SOURCES.map(
+            (src) => `<button type="button" class="subtab${state.source === src ? ' active' : ''}" role="tab" aria-selected="${state.source === src}" data-source="${src}">${sourceLabel(src)}</button>`
+          ).join('')}
+        </div>` : ''}
       </div>
       ${!browse ? '' : `
       <div class="browse-bar">
@@ -279,6 +329,7 @@ export function createModsView(ctx) {
             <span class="mod-title">${esc(hit.title)}</span>
             <span class="mod-author">${esc(hit.author || t('неизвестный автор', 'unknown author'))}</span>
             <span class="mod-tags">
+              ${sourceBadgeHtml(hit)}
               ${installedCount ? `<span class="tag tag-strong">${t('установлен', 'installed')}</span>` : ''}
               ${cats.map((c) => `<span class="tag">${esc(c)}</span>`).join('')}
               ${versionCount ? `<span class="tag">${versionCount} ${tp(versionCount, ['версия', 'версии', 'версий'], 'version', 'versions')}</span>` : ''}
@@ -307,6 +358,17 @@ export function createModsView(ctx) {
       box.innerHTML = skeletonGrid(state.limit > 12 ? 6 : 4);
       return;
     }
+    if (state.source === 'curseforge' && cfStatus.checked && !cfStatus.configured) {
+      box.innerHTML = `<div class="results-empty cf-empty-card">
+        <h3>${t('Подключите API-ключ CurseForge', 'Connect a CurseForge API key')}</h3>
+        <p>${t('Официальный API CurseForge требует бесплатный ключ разработчика с console.curseforge.com. Ключ хранится зашифрованно через Windows DPAPI только на вашем ПК.', 'The official CurseForge API requires a free developer key from console.curseforge.com. Your key is stored encrypted with Windows DPAPI on your PC only.')}</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-open-cf-settings>${icon('sliders', 14)} ${t('Вставить ключ в Настройках', 'Add key in Settings')}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-open-cf-console>${icon('external', 14)} console.curseforge.com</button>
+        </div>
+      </div>`;
+      return;
+    }
     if (state.error) {
       box.innerHTML = `<div class="results-empty" role="alert">
         <h3>${t('Каталог не ответил', 'Catalog unavailable')}</h3>
@@ -328,7 +390,11 @@ export function createModsView(ctx) {
         )
       : t('Создайте инстанс, и каталог предложит контент под его версию и загрузчик.', 'Create an instance and the catalog will show content for its version and loader.');
     const incompatible = needsLoader && inst?.loader === 'vanilla';
+    const cfHint = state.source === 'all' && cfStatus.checked && !cfStatus.configured
+      ? `<div class="notice cf-hint-line" style="margin-bottom:12px">${icon('info', 15)}<div>${t('Сейчас показан Modrinth. Чтобы искать и чинить моды ещё и через CurseForge,', 'Currently showing Modrinth. To also search and auto-fix mods via CurseForge,')} <button type="button" class="link-btn" data-open-cf-settings>${t('добавьте бесплатный API-ключ в Настройках', 'add a free API key in Settings')}</button>.</div></div>`
+      : '';
     box.innerHTML = `
+      ${cfHint}
       ${
         incompatible
           ? `<div class="notice notice-warn" style="margin-bottom:14px">${icon('alert', 17)}<div>${t(
@@ -368,16 +434,26 @@ export function createModsView(ctx) {
     state.error = null;
     if (!keepItems) state.items = [];
     updateResultsDom();
-    const t = target();
+    if (!cfStatus.checked) {
+      await refreshCfStatus();
+      if (requestId !== state.requestId) return;
+    }
+    if (state.source === 'curseforge' && !cfStatus.configured) {
+      state.loading = false;
+      updateResultsDom();
+      return;
+    }
+    const tInst = target();
     try {
       const result = await ctx.api.invoke('modrinth_search', {
         query: state.query.trim(),
         projectType: state.projectType,
-        loader: LOADER_TYPES.has(state.projectType) ? t?.loader || '' : '',
-        gameVersion: t?.versionId || '',
+        loader: LOADER_TYPES.has(state.projectType) ? tInst?.loader || '' : '',
+        gameVersion: tInst?.versionId || '',
         index: state.index,
         offset: state.offset,
         limit: state.limit,
+        source: state.source || 'all',
       });
       if (requestId !== state.requestId) return;
       state.items = result.hits || [];
@@ -490,7 +566,7 @@ export function createModsView(ctx) {
               return `<div class="installed-row">
                 ${safeIcon ? `<span class="mod-icon" data-monogram="${monogram(m.title)}" style="width:44px;height:44px"><img src="${esc(safeIcon)}" alt="" loading="lazy"></span>` : `<span class="mod-icon-fallback" style="width:44px;height:44px;font-size:15px">${monogram(m.title)}</span>`}
                 <span class="ir-info">
-                  <span class="ir-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${esc(m.title)}${upd ? `<span class="tag tag-update">${esc(m.versionNumber || t('старая', 'old'))} → ${esc(upd.latestVersionNumber)}</span>` : ''}</span>
+                  <span class="ir-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${esc(m.title)}${m.source === 'curseforge' || m.source === 'modrinth' ? sourceBadgeHtml(m) : ''}${upd ? `<span class="tag tag-update">${esc(m.versionNumber || t('старая', 'old'))} → ${esc(upd.latestVersionNumber)}</span>` : ''}</span>
                   <span class="ir-sub" style="display:block">${esc(projectTypeLabel(m.projectType))}${m.versionNumber ? ` · ${esc(m.versionNumber)}` : ''} · ${esc(m.filename)}</span>
                 </span>
                 <button type="button" class="icon-btn" data-open-installed="${esc(m.projectId || '')}" title="${t('Открыть карточку в каталоге', 'Open in catalog')}" aria-label="${t(`Открыть карточку ${esc(m.title)}`, `Open ${esc(m.title)} details`)}" ${m.projectId ? '' : 'disabled'}>${icon('arrowUpRight', 16)}</button>
@@ -640,6 +716,9 @@ export function createModsView(ctx) {
     const longBody = (project.body || '').length > 620;
     const gallery = (project.gallery || []).map((g) => ({ ...g, safeUrl: safeImgUrl(g.url) })).filter((g) => g.safeUrl).slice(0, 4);
     const safeSourceUrl = safeHttpsUrl(project.sourceUrl);
+    const safeWebsiteUrl = safeHttpsUrl(project.websiteUrl);
+    const isCfProject = project.source === 'curseforge' || isCfId(project.id);
+    const blockedByAuthor = versionDownloadBlocked(drawerSelected);
 
     scroll.innerHTML = `
       <div class="drawer-hero">
@@ -647,6 +726,7 @@ export function createModsView(ctx) {
         <div style="flex:1;min-width:0">
           <h2 id="drawer-title">${esc(project.title)}</h2>
           <div class="drawer-meta">
+            ${sourceBadgeHtml(project)}
             <span>${esc(projectTypeLabel(project.projectType))}</span>
             <span class="dm-stat">${icon('download', 13)} ${fmtNum(project.downloads)}</span>
             <span class="dm-stat">${icon('user', 13)} ${fmtNum(project.followers)}</span>
@@ -686,7 +766,7 @@ export function createModsView(ctx) {
                     </div>`;
                   })
                   .join('')
-              : `<div class="muted" style="padding:8px 0">${t('У этого проекта нет версий в Modrinth.', 'This project has no versions on Modrinth.')}</div>`
+              : `<div class="muted" style="padding:8px 0">${isCfProject ? t('У этого проекта нет версий на CurseForge.', 'This project has no versions on CurseForge.') : t('У этого проекта нет версий в Modrinth.', 'This project has no versions on Modrinth.')}</div>`
         }
       </div>
       ${
@@ -696,7 +776,7 @@ export function createModsView(ctx) {
             ? `<p class="dep-note">${t('Ни одна версия не совпадает с текущим инстансом. Ниже показаны все: установка возможна, но мод может не загрузиться.', 'No version matches the current instance. All versions are shown below — installation is possible, though the mod may fail to load.')}</p>`
             : ''
       }
-      ${license ? `<p class="dep-note">${t(`Лицензия: ${esc(license)}`, `License: ${esc(license)}`)}${safeSourceUrl ? ` · <button type="button" class="link-btn" data-open-url="${esc(safeSourceUrl)}">${t('Исходный код', 'Source code')} ${icon('external', 12)}</button>` : ''}</p>` : safeSourceUrl ? `<p class="dep-note"><button type="button" class="link-btn" data-open-url="${esc(safeSourceUrl)}">${t('Исходный код', 'Source code')} ${icon('external', 12)}</button></p>` : ''}
+      ${license ? `<p class="dep-note">${t(`Лицензия: ${esc(license)}`, `License: ${esc(license)}`)}${safeSourceUrl ? ` · <button type="button" class="link-btn" data-open-url="${esc(safeSourceUrl)}">${t('Исходный код', 'Source code')} ${icon('external', 12)}</button>` : ''}${safeWebsiteUrl && safeWebsiteUrl !== safeSourceUrl ? ` · <button type="button" class="link-btn" data-open-url="${esc(safeWebsiteUrl)}">${isCfProject ? t('Страница CurseForge', 'CurseForge page') : t('Страница проекта', 'Project page')} ${icon('external', 12)}</button>` : ''}</p>` : (safeWebsiteUrl || safeSourceUrl) ? `<p class="dep-note">${safeWebsiteUrl ? `<button type="button" class="link-btn" data-open-url="${esc(safeWebsiteUrl)}">${isCfProject ? t('Страница CurseForge', 'CurseForge page') : t('Страница проекта', 'Project page')} ${icon('external', 12)}</button>` : ''}${safeSourceUrl && safeSourceUrl !== safeWebsiteUrl ? ` ${safeWebsiteUrl ? '· ' : ''}<button type="button" class="link-btn" data-open-url="${esc(safeSourceUrl)}">${t('Исходный код', 'Source code')} ${icon('external', 12)}</button>` : ''}</p>` : ''}
     `;
 
     const disabled = drawerLoading || !drawerSelected || vanillaTarget || !inst || (inst && ctx.isRunning(inst.id));
@@ -704,10 +784,18 @@ export function createModsView(ctx) {
     let actionIcon = 'plus';
     let actionKind = 'install';
     const verLabel = drawerSelected ? esc(drawerSelected.versionNumber) : '';
-    if (isPack) {
+    if (isPack && isCfProject) {
+      actionText = t('Открыть модпак на CurseForge', 'Open modpack on CurseForge');
+      actionKind = 'open-external';
+      actionIcon = 'external';
+    } else if (isPack) {
       actionText = installedEntry ? t(`Переустановить модпак · ${verLabel}`, `Reinstall modpack · ${verLabel}`) : t(`Установить модпак · ${verLabel}`, `Install modpack · ${verLabel}`);
       actionKind = 'install-pack';
       actionIcon = 'download';
+    } else if (blockedByAuthor) {
+      actionText = t('Скачать на CurseForge', 'Download on CurseForge');
+      actionKind = 'open-external';
+      actionIcon = 'external';
     } else if (vanillaTarget) {
       actionText = t('Нужен загрузчик: выберите инстанс с Fabric/Forge', 'Loader required: select a Fabric/Forge instance');
       actionKind = 'warn';
@@ -732,9 +820,9 @@ export function createModsView(ctx) {
     const deps = drawerSelected ? versionDependencies(drawerSelected) : [];
     const avoid = isPack ? [] : drawerAvoid;
     foot.innerHTML = `
-      <button type="button" class="btn btn-primary" data-drawer-action="${actionKind}" ${disabled || actionKind === 'installed' || actionKind === 'warn' ? 'disabled' : ''}>${icon(actionIcon, 15)} <span>${actionText}</span></button>
+      <button type="button" class="btn btn-primary" data-drawer-action="${actionKind}" ${actionKind === 'open-external' ? `data-external-url="${esc(safeWebsiteUrl || 'https://www.curseforge.com/minecraft/mc-mods')}"` : disabled || actionKind === 'installed' || actionKind === 'warn' ? 'disabled' : ''}>${icon(actionIcon, 15)} <span>${actionText}</span></button>
       <div class="grow">
-        ${avoid.length ? `<div class="dep-note" style="margin:0">${icon('prism', 12)} ${t(`Вместе ${tp(avoid.length, ['установится', 'установятся', 'установятся'], 'is', 'are')} ${avoid.length} ${tp(avoid.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')}.`, `${avoid.length} ${tp(avoid.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')} will also be installed.`)}</div>` : deps.length ? `<div class="dep-note" style="margin:0">${t(`${tp(deps.length, ['Требуется', 'Требуются', 'Требуются'], 'Requires', 'Requires')} ${deps.length} ${tp(deps.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')}.`, `Requires ${deps.length} ${tp(deps.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')}.`)}</div>` : `<span class="muted" style="font-size:12px">${t('Файлы скачиваются с CDN Modrinth с проверкой хешей', 'Files download from the Modrinth CDN with hash verification')}</span>`}
+        ${blockedByAuthor ? `<div class="dep-note" style="margin:0">${t('Автор запретил прямое скачивание через API CurseForge. Положите файл вручную в папку инстанса.', 'This author restricted direct API downloads on CurseForge. Download the file manually and drop it into the instance folder.')}</div>` : isPack && isCfProject ? `<div class="dep-note" style="margin:0">${t('Прямой импорт .zip-модпаков CurseForge пока в разработке — откройте страницу на сайте.', 'Direct CurseForge .zip modpack import is not ready yet — open the page on the website.')}</div>` : avoid.length ? `<div class="dep-note" style="margin:0">${icon('prism', 12)} ${t(`Вместе ${tp(avoid.length, ['установится', 'установятся', 'установятся'], 'is', 'are')} ${avoid.length} ${tp(avoid.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')}.`, `${avoid.length} ${tp(avoid.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')} will also be installed.`)}</div>` : deps.length ? `<div class="dep-note" style="margin:0">${t(`${tp(deps.length, ['Требуется', 'Требуются', 'Требуются'], 'Requires', 'Requires')} ${deps.length} ${tp(deps.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')}.`, `Requires ${deps.length} ${tp(deps.length, ['зависимость', 'зависимости', 'зависимостей'], 'dependency', 'dependencies')}.`)}</div>` : `<span class="muted" style="font-size:12px">${isCfProject ? t('Файлы скачиваются с CDN CurseForge с проверкой SHA-1', 'Files download from the CurseForge CDN with SHA-1 verification') : t('Файлы скачиваются с CDN Modrinth с проверкой хешей', 'Files download from the Modrinth CDN with hash verification')}</span>`}
       </div>`;
     ctx.addIconGuards?.(scroll);
     bindDrawerEvents(ctl);
@@ -780,7 +868,14 @@ export function createModsView(ctx) {
     el.querySelectorAll('[data-open-url]').forEach((btn) => {
       btn.addEventListener('click', () => void ctx.openExternal(btn.dataset.openUrl));
     });
-    el.querySelector('[data-drawer-action]')?.addEventListener('click', () => void runDrawerAction(ctl));
+    el.querySelector('[data-drawer-action]')?.addEventListener('click', (event) => {
+      const btn = event.currentTarget;
+      if (btn.dataset.drawerAction === 'open-external' && btn.dataset.externalUrl) {
+        void ctx.openExternal(btn.dataset.externalUrl);
+        return;
+      }
+      void runDrawerAction(ctl);
+    });
   }
 
   async function runDrawerAction(ctl) {
@@ -924,6 +1019,28 @@ export function createModsView(ctx) {
         state.items = [];
         state.total = 0;
         ctx.rerender({ keepScroll: true });
+        return;
+      }
+      if (btn.dataset.source) {
+        clearTimeout(searchListeners.timer);
+        const nextSrc = CATALOG_SOURCES.includes(btn.dataset.source) ? btn.dataset.source : 'all';
+        if (nextSrc !== state.source) {
+          state.source = nextSrc;
+          state.offset = 0;
+          state.items = [];
+          state.total = 0;
+          state.error = null;
+          ctx.rerender({ keepScroll: true });
+        }
+        return;
+      }
+      if (btn.matches('[data-open-cf-settings]')) {
+        ctx.state.focusCurseForgeSettings = true;
+        ctx.navigate('settings');
+        return;
+      }
+      if (btn.matches('[data-open-cf-console]')) {
+        void ctx.openExternal('https://console.curseforge.com/');
         return;
       }
       if (btn.dataset.type) {
@@ -1104,7 +1221,8 @@ export function createModsView(ctx) {
   function mount(root) {
     rootEl = root;
     bindGlobalClick(root);
-    const t = target();
+    cfStatus.checked = false;
+    const tInst = target();
     if (state.projectType === 'installed') {
       void loadInstalled();
     } else {
@@ -1116,11 +1234,11 @@ export function createModsView(ctx) {
       ctx.state.pendingModOpen = null;
       openProjectDrawer(pending.projectId, pending.projectType);
     }
-    if (t && !ctx.state.installedMods.has(t.id)) {
-      ctx.getInstalledMods(t.id).then(() => {
+    if (tInst && !ctx.state.installedMods.has(tInst.id)) {
+      ctx.getInstalledMods(tInst.id).then(() => {
         if (!rootEl?.isConnected) return;
-        if (ctx.state.route === 'mods' && target()?.id === t.id && state.projectType !== 'installed' && !state.loading) {
-          state.installed = new Set((ctx.state.installedMods.get(t.id) || []).map((m) => m.projectId).filter(Boolean));
+        if (ctx.state.route === 'mods' && target()?.id === tInst.id && state.projectType !== 'installed' && !state.loading) {
+          state.installed = new Set((ctx.state.installedMods.get(tInst.id) || []).map((m) => m.projectId).filter(Boolean));
           updateResultsDom();
         }
       });

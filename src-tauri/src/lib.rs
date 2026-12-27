@@ -2,6 +2,7 @@ pub mod core;
 
 use crate::core::auth::{self, DeviceStartView, PollOutcome};
 use crate::core::crash::{self, CrashAnalysis};
+use crate::core::curseforge;
 use crate::core::error::{AppError, AppResult};
 use crate::core::launch::{self, QuickPlay};
 use crate::core::loaders::{self, LoaderVersion};
@@ -1296,8 +1297,130 @@ fn read_game_log(state: State<'_, AppState>, instance_id: String, lines: Option<
 
 // ------------------------------ SolsticeMods ------------------------------
 
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct CurseForgeStatus {
+    configured: bool,
+    source: String,
+}
+
+#[tauri::command]
+fn curseforge_status(state: State<'_, AppState>) -> CurseForgeStatus {
+    let source = secrets::curseforge_key_source(&state.paths);
+    CurseForgeStatus {
+        configured: source != "none",
+        source: source.to_string(),
+    }
+}
+
+#[tauri::command]
+async fn save_curseforge_key(
+    state: State<'_, AppState>,
+    api_key: String,
+) -> Result<CurseForgeStatus, String> {
+    let trimmed = api_key.trim();
+    if trimmed.is_empty() {
+        secrets::delete_curseforge_api_key(&state.paths).map_err(|e| e.to_string())?;
+    } else {
+        curseforge::validate_key(trimmed)
+            .await
+            .map_err(|e| e.to_string())?;
+        secrets::set_curseforge_api_key(&state.paths, trimmed).map_err(|e| e.to_string())?;
+    }
+    let source = secrets::curseforge_key_source(&state.paths);
+    Ok(CurseForgeStatus {
+        configured: source != "none",
+        source: source.to_string(),
+    })
+}
+
+#[tauri::command]
+async fn test_curseforge_key(
+    state: State<'_, AppState>,
+    api_key: Option<String>,
+) -> Result<bool, String> {
+    let key = match api_key.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(k) => k.to_string(),
+        None => secrets::get_curseforge_api_key(&state.paths)
+            .ok_or_else(|| "Сначала введите API-ключ CurseForge".to_string())?,
+    };
+    curseforge::validate_key(&key)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn delete_curseforge_key(state: State<'_, AppState>) -> Result<CurseForgeStatus, String> {
+    secrets::delete_curseforge_api_key(&state.paths).map_err(|e| e.to_string())?;
+    let source = secrets::curseforge_key_source(&state.paths);
+    Ok(CurseForgeStatus {
+        configured: source != "none",
+        source: source.to_string(),
+    })
+}
+
+async fn resolve_missing_with_fallback(
+    paths: &Paths,
+    inst: &Instance,
+    slug: &str,
+    progress: &Progress,
+) -> AppResult<Vec<String>> {
+    match modrinth::resolve_and_install_missing_mod(paths, inst, slug, progress).await {
+        Ok(installed) => Ok(installed),
+        Err(mr_err) => {
+            if let Some(cf_key) = secrets::get_curseforge_api_key(paths) {
+                match curseforge::resolve_and_install_missing_mod(&cf_key, paths, inst, slug, progress).await {
+                    Ok(installed) => return Ok(installed),
+                    Err(cf_err) => {
+                        return Err(AppError::msg(format!("{mr_err}\nCurseForge: {cf_err}")));
+                    }
+                }
+            }
+            Err(mr_err)
+        }
+    }
+}
+
+async fn resolve_version_with_fallback(
+    paths: &Paths,
+    inst: &Instance,
+    slug: &str,
+    target_version: &str,
+    progress: &Progress,
+) -> AppResult<Vec<String>> {
+    match modrinth::resolve_and_install_mod_version(paths, inst, slug, target_version, progress).await {
+        Ok(installed) => Ok(installed),
+        Err(mr_err) => {
+            let mr_text = mr_err.to_string();
+            if mr_text.contains("номер сетевого протокола") {
+                return Err(mr_err);
+            }
+            if let Some(cf_key) = secrets::get_curseforge_api_key(paths) {
+                match curseforge::resolve_and_install_mod_version(
+                    &cf_key,
+                    paths,
+                    inst,
+                    slug,
+                    target_version,
+                    progress,
+                )
+                .await
+                {
+                    Ok(installed) => return Ok(installed),
+                    Err(cf_err) => {
+                        return Err(AppError::msg(format!("{mr_err}\nCurseForge: {cf_err}")));
+                    }
+                }
+            }
+            Err(mr_err)
+        }
+    }
+}
+
 #[tauri::command]
 async fn modrinth_search(
+    state: State<'_, AppState>,
     query: String,
     project_type: Option<String>,
     loader: Option<String>,
@@ -1305,40 +1428,71 @@ async fn modrinth_search(
     index: Option<String>,
     offset: Option<u32>,
     limit: Option<u32>,
+    source: Option<String>,
 ) -> Result<ModrinthSearchResult, String> {
-    modrinth::search(
-        &query,
-        project_type.as_deref().unwrap_or("mod"),
-        loader.as_deref().unwrap_or(""),
-        game_version.as_deref().unwrap_or(""),
-        index.as_deref().unwrap_or("relevance"),
-        offset.unwrap_or(0),
-        limit.unwrap_or(20),
-    )
-    .await
-    .map_err(|e| e.to_string())
+    let ptype = project_type.as_deref().unwrap_or("mod");
+    let ldr = loader.as_deref().unwrap_or("");
+    let gv = game_version.as_deref().unwrap_or("");
+    let idx = index.as_deref().unwrap_or("relevance");
+    let off = offset.unwrap_or(0);
+    let lim = limit.unwrap_or(20);
+    let src = source.as_deref().unwrap_or("modrinth").trim().to_ascii_lowercase();
+    match src.as_str() {
+        "curseforge" => {
+            let key = secrets::get_curseforge_api_key(&state.paths).ok_or_else(|| {
+                "Не задан API-ключ CurseForge. Добавьте бесплатный ключ с console.curseforge.com в разделе «Настройки».".to_string()
+            })?;
+            curseforge::search(&key, &query, ptype, ldr, gv, idx, off, lim)
+                .await
+                .map_err(|e| e.to_string())
+        }
+        "all" => {
+            let cf_key = secrets::get_curseforge_api_key(&state.paths);
+            curseforge::combined_search(cf_key.as_deref(), &query, ptype, ldr, gv, idx, off, lim)
+                .await
+                .map_err(|e| e.to_string())
+        }
+        _ => modrinth::search(&query, ptype, ldr, gv, idx, off, lim)
+            .await
+            .map_err(|e| e.to_string()),
+    }
 }
 
 #[tauri::command]
-async fn modrinth_project(project_id: String) -> Result<ModrinthProject, String> {
+async fn modrinth_project(
+    state: State<'_, AppState>,
+    project_id: String,
+) -> Result<ModrinthProject, String> {
+    if curseforge::is_cf_id(&project_id) {
+        let key = secrets::get_curseforge_api_key(&state.paths)
+            .ok_or_else(|| "Не задан API-ключ CurseForge. Добавьте ключ в Настройках.".to_string())?;
+        return curseforge::project(&key, &project_id)
+            .await
+            .map_err(|e| e.to_string());
+    }
     modrinth::project(&project_id).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn modrinth_versions(
+    state: State<'_, AppState>,
     project_id: String,
     project_type: String,
     game_version: Option<String>,
     loader: Option<String>,
 ) -> Result<Vec<ModrinthVersion>, String> {
-    modrinth::project_versions(
-        &project_id,
-        game_version.as_deref().unwrap_or(""),
-        loader.as_deref().unwrap_or(""),
-        &project_type,
-    )
-    .await
-    .map_err(|e| e.to_string())
+    let gv = game_version.as_deref().unwrap_or("");
+    let ldr = loader.as_deref().unwrap_or("");
+    if curseforge::is_cf_id(&project_id) {
+        let key = secrets::get_curseforge_api_key(&state.paths)
+            .ok_or_else(|| "Не задан API-ключ CurseForge. Добавьте ключ в Настройках.".to_string())?;
+        return curseforge::project_versions(&key, &project_id, gv, ldr, &project_type)
+            .await
+            .map_err(|e| e.to_string());
+    }
+    modrinth::project_versions(&project_id, gv, ldr, &project_type)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1360,7 +1514,14 @@ async fn install_mod(
         return Err("Подождите завершения текущей операции с инстансом".into());
     }
     let progress = progress_for(&app, &task_id);
-    match modrinth::install_mod_with_deps(&state.paths, &inst, &project_id, &version_id, &progress).await {
+    let res = if curseforge::is_cf_id(&project_id) || curseforge::is_cf_id(&version_id) {
+        let key = secrets::get_curseforge_api_key(&state.paths)
+            .ok_or_else(|| "Не задан API-ключ CurseForge. Добавьте ключ в Настройках.".to_string())?;
+        curseforge::install_mod_with_deps(&key, &state.paths, &inst, &project_id, &version_id, &progress).await
+    } else {
+        modrinth::install_mod_with_deps(&state.paths, &inst, &project_id, &version_id, &progress).await
+    };
+    match res {
         Ok(_) => Ok(modrinth::read_installed_mods(&state.paths, &instance_id)),
         Err(e) => {
             let message = e.to_string();
@@ -1397,8 +1558,8 @@ async fn auto_install_missing_mod(
     }
     let progress = progress_for(&app, &task_id);
     let res = match target_version.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        Some(ver) => modrinth::resolve_and_install_mod_version(&state.paths, &inst, &slug, ver, &progress).await,
-        None => modrinth::resolve_and_install_missing_mod(&state.paths, &inst, &slug, &progress).await,
+        Some(ver) => resolve_version_with_fallback(&state.paths, &inst, &slug, ver, &progress).await,
+        None => resolve_missing_with_fallback(&state.paths, &inst, &slug, &progress).await,
     };
     match res {
         Ok(installed) => Ok(AutoFixModOutcome {
@@ -1877,7 +2038,8 @@ async fn check_mod_updates(state: State<'_, AppState>, instance_id: String) -> R
     let inst = state
         .find_instance(&instance_id)
         .ok_or_else(|| "Инстанс не найден".to_string())?;
-    modrinth::check_mod_updates(&state.paths, &inst)
+    let cf_key = secrets::get_curseforge_api_key(&state.paths);
+    modrinth::check_mod_updates(&state.paths, &inst, cf_key.as_deref())
         .await
         .map_err(|e| e.to_string())
 }
@@ -1899,8 +2061,9 @@ async fn update_all_mods(
         return Err("Подождите завершения текущей операции с инстансом".into());
     }
     let auto_backup = state.settings_snapshot().auto_backup_worlds;
+    let cf_key = secrets::get_curseforge_api_key(&state.paths);
     let progress = progress_for(&app, &task_id);
-    match modrinth::update_all_mods(&state.paths, &inst, auto_backup, &progress).await {
+    match modrinth::update_all_mods(&state.paths, &inst, auto_backup, cf_key.as_deref(), &progress).await {
         Ok(out) => Ok(out),
         Err(e) => {
             let msg = e.to_string();
@@ -2887,7 +3050,7 @@ async fn server_install_missing_on_client(
     let mut ok = Vec::new();
     let mut failed = Vec::new();
     for q in queries.into_iter().take(60) {
-        match modrinth::resolve_and_install_missing_mod(&state.paths, &inst, &q, &progress).await {
+        match resolve_missing_with_fallback(&state.paths, &inst, &q, &progress).await {
             Ok(installed) => {
                 if let Some(first) = installed.first() {
                     ok.push(first.clone());
@@ -3316,6 +3479,10 @@ pub fn run() {
             modrinth_search,
             modrinth_project,
             modrinth_versions,
+            curseforge_status,
+            save_curseforge_key,
+            test_curseforge_key,
+            delete_curseforge_key,
             install_mod,
             auto_install_missing_mod,
             list_instance_mods,

@@ -3,15 +3,69 @@ import { t, tp, isEn } from '../i18n.js';
 import { esc, normalizeError, fmtDate, fmtBytes } from '../ui.js';
 import { openModal } from '../modals.js';
 
-export const APP_DISPLAY_VERSION = '1.0.5';
+export const APP_DISPLAY_VERSION = '1.0.6';
 const DEFAULT_UPDATE_REPO = 'mikkya2123-ship-it/Helios-Releases';
 
 export const CHANGELOG = [
   {
-    version: '1.0.5',
+    version: '1.0.6',
     get tag() {
       return t('Текущая версия', 'Current version');
     },
+    get title() {
+      return t('Поддержка CurseForge и подсветка обновлений в шапке окна', 'CurseForge catalog support & titlebar update glow');
+    },
+    sections: [
+      {
+        get heading() {
+          return t('Каталог модов', 'Mod catalog');
+        },
+        get items() {
+          return [
+            t(
+              'В SolsticeMods добавлен официальный каталог CurseForge API v1 с переключателем «Все / Modrinth / CurseForge» и метками MR / CF на карточках.',
+              'Added the official CurseForge API v1 catalog in SolsticeMods with an “All / Modrinth / CurseForge” switcher and MR / CF badges.'
+            ),
+            t(
+              'Поиск, просмотр версий, рекурсивная установка зависимостей, проверка SHA-1, обновление модов и откаты теперь работают для обоих источников.',
+              'Search, version browsing, recursive required dependencies, SHA-1 checks, updates, and rollbacks now work across both sources.'
+            ),
+            t(
+              'Автопочинка вылетов и синхронизация с серверами автоматически ищут мод на CurseForge, если его нет на Modrinth (при добавленном ключе).',
+              'Crash autofix and server sync automatically fall back to CurseForge when a mod is missing on Modrinth (when an API key is configured).'
+            ),
+            t(
+              'В Настройках добавлена карточка CurseForge API: бесплатный ключ с console.curseforge.com хранится локально и шифруется через Windows DPAPI.',
+              'Added a CurseForge API card in Settings: your free key from console.curseforge.com is stored locally and encrypted with Windows DPAPI.'
+            ),
+            t(
+              'Если автор ограничил прямое скачивание через API CurseForge, Helios честно показывает причину и открывает ссылку на страницу мода.',
+              'When an author restricts direct API downloads on CurseForge, Helios explains why and offers a direct link to the mod page.'
+            ),
+          ];
+        },
+      },
+      {
+        get heading() {
+          return t('Обновления и интерфейс', 'Updates & interface');
+        },
+        get items() {
+          return [
+            t(
+              'При выходе новой версии кнопка версии в левом верхнем углу окна подсвечивается плавной переливающейся рамкой, а правее появляется кнопка «Вышла обнова X.Y.Z».',
+              'When a new release is available, the top-left version pill glows with a soft shimmering border and shows an adjacent “Update X.Y.Z” button.'
+            ),
+            t(
+              'Поправлены выравнивание селекта сортировки в SolsticeMods, ссылка на console.curseforge.com в Настройках и скрытие пустого прогресс-бара в окне обновлений.',
+              'Fixed sort dropdown alignment in SolsticeMods, kept the console.curseforge.com link on one line in Settings, and hid the empty progress bar in the update modal before downloading.'
+            ),
+          ];
+        },
+      },
+    ],
+  },
+  {
+    version: '1.0.5',
     get title() {
       return t('Живые WebGL-шейдеры, английский язык, ускорение загрузок и отчёты об ошибках', 'Live WebGL shaders, English UI, faster downloads & error reporting');
     },
@@ -378,6 +432,7 @@ export function openChangelogModal(ctx) {
     try {
       const res = await ctx.api.invoke('check_updates');
       if (!el.isConnected) return;
+      ctx.setAvailableUpdate?.(res);
       renderResult(res);
     } catch (error) {
       if (!el.isConnected) return;

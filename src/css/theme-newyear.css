@@ -59,6 +59,34 @@ html[data-theme='newyear'] .titlebar-brand .titlebar-version:hover {
   background: rgba(243, 207, 122, 0.14);
 }
 
+html[data-theme='newyear'] .titlebar-brand .titlebar-version.has-update {
+  background: rgba(9, 24, 28, 0.8);
+  color: #fff5d6;
+}
+
+html[data-theme='newyear'] .titlebar-brand .titlebar-version.has-update::before,
+html[data-theme='newyear'] .titlebar-brand .titlebar-version.has-update::after {
+  background: conic-gradient(
+    from var(--upd-angle),
+    #fff0be,
+    #8ad8ff,
+    #78f0bc,
+    #f3cf7a,
+    #fff0be
+  );
+}
+
+html[data-theme='newyear'] .titlebar-brand .titlebar-update-pill {
+  border-color: rgba(243, 207, 122, 0.3);
+  background: linear-gradient(135deg, rgba(243, 207, 122, 0.14), rgba(120, 240, 188, 0.1));
+  color: #fff4d2;
+}
+
+html[data-theme='newyear'] .titlebar-brand .titlebar-update-pill:hover {
+  border-color: rgba(243, 207, 122, 0.5);
+  background: linear-gradient(135deg, rgba(243, 207, 122, 0.22), rgba(120, 240, 188, 0.16));
+}
+
 html[data-theme='newyear'] .win-btn:hover {
   background: rgba(243, 207, 122, 0.14);
   color: #fff6dc;

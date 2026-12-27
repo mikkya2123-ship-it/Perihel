@@ -254,6 +254,60 @@ const ICON = {
 
 const sampleHits = [
   {
+    projectId: 'cf:238222',
+    source: 'curseforge',
+    websiteUrl: 'https://www.curseforge.com/minecraft/mc-mods/jei',
+    projectType: 'mod',
+    slug: 'jei',
+    title: 'Just Enough Items (JEI)',
+    description: 'View items and recipes right inside the inventory on Forge, NeoForge, and Fabric.',
+    author: 'mezz',
+    categories: ['fabric', 'forge', 'neoforge', 'library'],
+    displayCategories: ['fabric', 'forge', 'neoforge', 'library'],
+    versions: ['1.12.2', '1.16.5', '1.19.2', '1.20.1', '1.21.1'],
+    downloads: 492000000,
+    follows: 52100,
+    iconUrl: modIcon('#c27d4e', 'J'),
+    dateModified: nowIso(0, 12),
+    color: 12746062,
+  },
+  {
+    projectId: 'cf:328085',
+    source: 'curseforge',
+    websiteUrl: 'https://www.curseforge.com/minecraft/mc-mods/create',
+    projectType: 'mod',
+    slug: 'create',
+    title: 'Create',
+    description: 'Aesthetic technology that empowers the player with kinetic contraptions and automation.',
+    author: 'simibubi',
+    categories: ['forge', 'neoforge', 'technology'],
+    displayCategories: ['forge', 'neoforge', 'technology'],
+    versions: ['1.18.2', '1.19.2', '1.20.1', '1.21.1'],
+    downloads: 128500000,
+    follows: 38400,
+    iconUrl: modIcon('#b08d57', 'C'),
+    dateModified: nowIso(1),
+    color: 11570519,
+  },
+  {
+    projectId: 'cf:999001',
+    source: 'curseforge',
+    websiteUrl: 'https://www.curseforge.com/minecraft/mc-mods/twilight-forest',
+    projectType: 'mod',
+    slug: 'twilight-forest-restricted',
+    title: 'Restricted Mod (Demo)',
+    description: 'CurseForge mod with third-party API downloads disabled by the author (manual link flow).',
+    author: 'Benimatic',
+    categories: ['fabric', 'forge', 'neoforge', 'adventure'],
+    displayCategories: ['fabric', 'forge', 'neoforge', 'adventure'],
+    versions: ['1.20.1', '1.21.1'],
+    downloads: 94000000,
+    follows: 19200,
+    iconUrl: modIcon('#5e7c6a', 'R'),
+    dateModified: nowIso(2),
+    color: 6192234,
+  },
+  {
     projectId: 'AANobbMI',
     projectType: 'mod',
     slug: 'sodium',
@@ -563,13 +617,14 @@ function makeVersions(hit) {
       files: [
         {
           filename: `${base}-${vnum}.jar`,
-          url: 'https://cdn.modrinth.com/data/example/example.jar',
+          url: hit.projectId === 'cf:999001' ? '' : (hit.source === 'curseforge' ? 'https://edge.forgecdn.net/files/5000/100/example.jar' : 'https://cdn.modrinth.com/data/example/example.jar'),
           primary: true,
           size: hit.projectType === 'modpack' ? 42000000 : 1250000 + i * 1000,
           hashes: { sha1: '', sha512: '' },
         },
       ],
-      dependencies: hit.projectType === 'mod' && hit.projectId !== 'P7dR8mSH' && i === 0 ? [{ project_id: 'P7dR8mSH', dependency_type: 'required' }] : [],
+      dependencies: hit.projectType === 'mod' && hit.projectId !== 'P7dR8mSH' && hit.source !== 'curseforge' && i === 0 ? [{ project_id: 'P7dR8mSH', dependency_type: 'required' }] : [],
+      source: hit.source || 'modrinth',
     });
   }
   return versions;
@@ -598,6 +653,8 @@ function makeProject(hit) {
     gameVersions: hit.versions,
     loaders: ['fabric', 'neoforge', 'quilt'],
     sourceUrl: 'https://example.org/source',
+    websiteUrl: hit.websiteUrl || null,
+    source: hit.source || 'modrinth',
     updated: hit.dateModified,
     published: hit.dateModified,
   };
@@ -712,7 +769,7 @@ function bootstrap() {
         }
       : { loggedIn: false, kind: '', name: '', uuid: '', offline: false, ownsLicense: false, sessionExpiresAt: null, rememberedName: null, rememberedKind: null },
     running: [...store.running.entries()].map(([instanceId, r]) => ({ instanceId, pid: r.pid, startedAt: r.startedAt })),
-    launcherVersion: '1.0.5',
+    launcherVersion: '1.0.6',
     sharedDir: 'C:\\Users\\Nova\\AppData\\Roaming\\Helios\\shared',
     baseDir: 'C:\\Users\\Nova\\AppData\\Roaming\\Helios',
     platform: 'windows-x64',
@@ -865,10 +922,49 @@ const handlers = {
   async read_game_log() {
     return ['[12:04:10] [main/INFO] [Helios] Launching Minecraft 26.4.1', '[12:04:11] [main/INFO] Loading 0 mods', '[12:04:13] [Render thread/INFO] OpenAL initialized on device OpenAL Soft', '[12:04:15] [Render thread/INFO] Created: 2560x1440 minecraft:window', '[12:04:22] [Server thread/INFO] Preparing spawn area: 84%', '[12:04:26] [Render thread/INFO] Sound engine started'];
   },
-  async modrinth_search({ query, projectType, loader, gameVersion, index, offset, limit }) {
-    await sleep(480);
+  async curseforge_status() {
+    const q = new URLSearchParams(location.search);
+    if (store._cfKey === undefined) {
+      store._cfKey = q.get('mockCf') === '0' ? null : 'mock-saved-key';
+    }
+    return {
+      configured: Boolean(store._cfKey),
+      source: store._cfKey ? 'saved' : 'none',
+    };
+  },
+  async save_curseforge_key({ apiKey }) {
+    await sleep(220);
+    const trimmed = String(apiKey || '').trim();
+    if (!trimmed) {
+      store._cfKey = null;
+      return { configured: false, source: 'none' };
+    }
+    if (trimmed.length < 6) throw new Error('CurseForge отклонил API-ключ (HTTP 401/403).');
+    store._cfKey = trimmed;
+    return { configured: true, source: 'saved' };
+  },
+  async test_curseforge_key({ apiKey }) {
+    await sleep(200);
+    const key = String(apiKey || '').trim() || store._cfKey;
+    if (!key) throw new Error('Сначала введите API-ключ CurseForge');
+    return true;
+  },
+  async delete_curseforge_key() {
+    store._cfKey = null;
+    return { configured: false, source: 'none' };
+  },
+  async modrinth_search({ query, projectType, loader, gameVersion, index, offset, limit, source }) {
+    await sleep(260);
     if (window.__mockFailSearch) throw new Error('Не удалось связаться с Modrinth: проверьте подключение');
+    const src = String(source || 'modrinth').toLowerCase();
+    const cfConfigured = store._cfKey !== undefined ? Boolean(store._cfKey) : new URLSearchParams(location.search).get('mockCf') !== '0';
+    if (src === 'curseforge' && !cfConfigured) {
+      throw new Error('Не задан API-ключ CurseForge. Добавьте бесплатный ключ с console.curseforge.com в разделе «Настройки».');
+    }
     let list = allHits[projectType] || [];
+    if (src === 'curseforge') list = list.filter((h) => h.source === 'curseforge');
+    else if (src === 'modrinth') list = list.filter((h) => h.source !== 'curseforge');
+    else if (!cfConfigured) list = list.filter((h) => h.source !== 'curseforge');
     if (gameVersion) list = list.filter((h) => (h.versions || []).includes(gameVersion) || h.projectType === 'modpack' || h.projectType === 'shader' || h.projectType === 'resourcepack');
     if (loader && (projectType === 'mod' || projectType === 'modpack')) list = list.filter((h) => (h.categories || []).includes(loader));
     if (projectType === 'mod' && gameVersion && !['1.21.1', '1.20.1', '26.4.1'].includes(gameVersion)) list = [];
@@ -1030,12 +1126,30 @@ const handlers = {
   },
   async check_updates() {
     const repo = store.settings.updateRepo || 'mikkya2123-ship-it/Helios-Releases';
+    const wantUpdate = new URLSearchParams(location.search).get('mockUpdate') === '1' || window.__mockUpdate === true;
+    if (wantUpdate) {
+      return {
+        configured: true,
+        isDefaultRepo: !store.settings.updateRepo,
+        repo,
+        currentVersion: '1.0.6',
+        latestVersion: '1.0.7',
+        hasUpdate: true,
+        releaseName: 'Helios 1.0.7',
+        releaseNotes: '• Поддержка каталога CurseForge\n• Подсветка обновлений в шапке окна',
+        publishedAt: new Date().toISOString(),
+        htmlUrl: 'https://github.com/mikkya2123-ship-it/Helios-Releases/releases',
+        assetUrl: 'https://github.com/mikkya2123-ship-it/Helios-Releases/releases/download/v1.0.6/Helios_1.0.6_x64-setup.exe',
+        assetName: 'Helios_1.0.6_x64-setup.exe',
+        assetSize: 3820000,
+      };
+    }
     return {
       configured: true,
       isDefaultRepo: !store.settings.updateRepo,
       repo,
-      currentVersion: '1.0.5',
-      latestVersion: '1.0.5',
+      currentVersion: '1.0.6',
+      latestVersion: '1.0.6',
       hasUpdate: false,
     };
   },
@@ -1056,7 +1170,7 @@ const handlers = {
       eventKind: 'crash',
       crashKind: 'missing_mod',
       exitCode: 1,
-      launcherVersion: '1.0.5',
+      launcherVersion: '1.0.6',
       os: 'windows-x86_64',
       mcVersion: '1.20.1',
       loader: 'forge',

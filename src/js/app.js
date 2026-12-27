@@ -54,7 +54,10 @@ const state = {
   serverLogs: new Map(),
   serverPings: new Map(),
   versions: { filter: 'all', query: '', items: [], total: 0, offset: 0, loading: false, error: null, loadedAt: 0 },
+  availableUpdate: null,
+  focusCurseForgeSettings: false,
   mods: {
+    source: 'all',
     projectType: 'mod',
     query: '',
     index: 'downloads',
@@ -187,6 +190,56 @@ function addIconGuards(root = document) {
   });
 }
 
+function syncTitlebarUpdateBadge() {
+  const brand = document.getElementById('titlebar-brand');
+  if (!brand) return;
+  const verBtn = brand.querySelector('[data-open-changelog]');
+  if (!verBtn) return;
+  const upd = state.availableUpdate;
+  const hasUpdate = Boolean(upd?.hasUpdate && upd.latestVersion);
+  verBtn.classList.toggle('has-update', hasUpdate);
+  let pill = brand.querySelector('.titlebar-update-pill');
+  if (hasUpdate) {
+    const label = t(`Вышла обнова ${upd.latestVersion}`, `Update ${upd.latestVersion}`);
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'titlebar-update-pill';
+      pill.setAttribute('data-open-changelog', '');
+      brand.appendChild(pill);
+    }
+    pill.innerHTML = `<span class="upd-dot" aria-hidden="true"></span><span>${esc(label)}</span>`;
+    pill.title = t(`Доступна новая версия Helios ${upd.latestVersion} — нажмите для установки`, `Helios ${upd.latestVersion} is available — click to install`);
+    pill.setAttribute('aria-label', pill.title);
+    verBtn.title = pill.title;
+    verBtn.setAttribute('aria-label', pill.title);
+  } else {
+    pill?.remove();
+    verBtn.title = t(`Что нового в Helios ${APP_DISPLAY_VERSION}`, `What’s new in Helios ${APP_DISPLAY_VERSION}`);
+    verBtn.setAttribute('aria-label', t(`Версия ${APP_DISPLAY_VERSION} — что нового`, `Version ${APP_DISPLAY_VERSION} — what’s new`));
+  }
+}
+
+function setAvailableUpdate(result) {
+  if (result && typeof result === 'object') {
+    state.availableUpdate = result;
+  } else {
+    state.availableUpdate = null;
+  }
+  syncTitlebarUpdateBadge();
+}
+
+async function checkUpdatesSilently() {
+  try {
+    const res = await invoke('check_updates');
+    if (res && typeof res === 'object') {
+      setAvailableUpdate(res);
+    }
+  } catch {
+    // Silent on startup when offline or rate-limited.
+  }
+}
+
 function renderTitlebar() {
   const brand = document.getElementById('titlebar-brand');
   if (brand) {
@@ -199,11 +252,7 @@ function renderTitlebar() {
         openChangelogModal(ctx);
       });
     }
-    const verBtn = brand.querySelector('[data-open-changelog]');
-    if (verBtn) {
-      verBtn.title = t(`Что нового в Helios ${APP_DISPLAY_VERSION}`, `What’s new in Helios ${APP_DISPLAY_VERSION}`);
-      verBtn.setAttribute('aria-label', t(`Версия ${APP_DISPLAY_VERSION} — что нового`, `Version ${APP_DISPLAY_VERSION} — what’s new`));
-    }
+    syncTitlebarUpdateBadge();
   }
   const controls = document.getElementById('win-controls');
   if (controls) {
@@ -831,6 +880,13 @@ async function installLatestForTarget(project, buttonEl) {
       return false;
     }
     const version = versions[0];
+    const primaryFile = (version.files || []).find((f) => f.primary) || (version.files || [])[0];
+    if (String(project.projectId || '').startsWith('cf:') && (!primaryFile || !String(primaryFile.url || '').trim())) {
+      reset();
+      void openInMods(project.projectId, type);
+      toast(t('Автор ограничил автоскачивание через API — откройте страницу мода на CurseForge.', 'The author restricted API downloads — open the mod page on CurseForge.'), 'info', 5200);
+      return false;
+    }
     const taskId = `install-${project.projectId}-${++state.taskSeq}`;
     if (type === 'modpack') {
       setBusy(t('Собираем…', 'Building…'));
@@ -1042,6 +1098,7 @@ const ctx = {
     navigate('servers', { force: true });
   },
   openExternal,
+  setAvailableUpdate,
   openChangelogModal: () => openChangelogModal(ctx),
   openCrashModal: (id, code) => openCrashModal(ctx, id, code),
   openExportMrpackModal,
@@ -1323,6 +1380,7 @@ async function boot() {
     });
     document.body.classList.add('ready');
     maybeShowTelemetryNotice();
+    void checkUpdatesSilently();
   } catch (error) {
     console.error(error);
     const view = document.getElementById('view');

@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod crash;
+pub mod curseforge;
 pub mod error;
 pub mod http;
 pub mod java;

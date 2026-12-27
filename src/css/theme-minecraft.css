@@ -84,6 +84,69 @@ html[data-theme='minecraft'] .titlebar-brand .titlebar-version:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 
+html[data-theme='minecraft'] .titlebar-brand .titlebar-version.has-update {
+  border-radius: 0;
+  background: #2b2410;
+  color: #fff2a6;
+  text-shadow: 1px 1px 0 #1f1705;
+  box-shadow: inset 1px 1px 0 rgba(255, 238, 150, 0.35), 0 0 8px rgba(255, 198, 64, 0.36);
+}
+
+html[data-theme='minecraft'] .titlebar-brand .titlebar-version.has-update::before,
+html[data-theme='minecraft'] .titlebar-brand .titlebar-version.has-update::after {
+  border-radius: 0;
+  background: conic-gradient(
+    from var(--upd-angle),
+    #ffe885,
+    #ffab2e,
+    #fff6b8,
+    #d88218,
+    #ffe885
+  );
+}
+
+html[data-theme='minecraft'] .titlebar-brand .titlebar-version.has-update::after {
+  filter: blur(5px);
+  opacity: 0.36;
+}
+
+html[data-theme='minecraft'] .titlebar-brand .titlebar-update-pill {
+  border-radius: 0;
+  border: 2px solid #000000;
+  background: #3d3112;
+  color: #fff0a3;
+  font: 500 10.5px/1 var(--font-ui);
+  text-shadow: 1px 1px 0 #1a1204;
+  box-shadow: inset 2px 2px 0 #8a6c22, inset -2px -2px 0 #241a08;
+  backdrop-filter: none;
+}
+
+html[data-theme='minecraft'] .titlebar-brand .titlebar-update-pill:hover {
+  background: #4e3f16;
+  border-color: #000000;
+  color: #ffffff;
+}
+
+html[data-theme='minecraft'] .titlebar-brand .upd-dot {
+  border-radius: 0;
+  width: 5px;
+  height: 5px;
+  background: #ffe066;
+  box-shadow: 0 0 6px rgba(255, 210, 64, 0.8);
+}
+
+html[data-theme='minecraft'] .tag.tag-cf {
+  background: #4d2616;
+  color: #ffc8a0;
+  border: 1px solid #000000;
+}
+
+html[data-theme='minecraft'] .tag.tag-mr {
+  background: #1a3f28;
+  color: #a8f0c0;
+  border: 1px solid #000000;
+}
+
 html[data-theme='minecraft'] .win-controls {
   gap: 6px;
   padding-right: 8px;

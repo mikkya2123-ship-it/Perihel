@@ -1363,6 +1363,7 @@ mod tests {
             icon_url: None,
             installed_at: Utc::now().to_rfc3339(),
             file_size: 100,
+            source: "modrinth".into(),
         }];
         save_installed_mods(&inst_dir, &tracked).unwrap();
 

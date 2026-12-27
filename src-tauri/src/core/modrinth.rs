@@ -61,6 +61,10 @@ fn connection_error(action: &str, error: &reqwest::Error) -> AppError {
     ))
 }
 
+fn default_modrinth_source() -> String {
+    "modrinth".to_string()
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all(deserialize = "snake_case", serialize = "camelCase"))]
 pub struct ModrinthHit {
@@ -92,6 +96,10 @@ pub struct ModrinthHit {
     pub latest_version: Option<String>,
     #[serde(default)]
     pub color: Option<u32>,
+    #[serde(default = "default_modrinth_source")]
+    pub source: String,
+    #[serde(default)]
+    pub website_url: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -164,6 +172,10 @@ pub struct ModrinthProject {
     pub published: String,
     #[serde(default)]
     pub updated: String,
+    #[serde(default = "default_modrinth_source")]
+    pub source: String,
+    #[serde(default)]
+    pub website_url: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -211,6 +223,8 @@ pub struct ModrinthVersion {
     pub files: Vec<ModrinthFile>,
     #[serde(default)]
     pub dependencies: Vec<Value>,
+    #[serde(default = "default_modrinth_source")]
+    pub source: String,
 }
 
 impl ModrinthVersion {
@@ -490,6 +504,14 @@ fn move_to_disabled_mods(
     Ok(dest_name)
 }
 
+pub(crate) fn move_to_disabled_mods_pub(
+    paths: &Paths,
+    instance_dir: &std::path::Path,
+    filename: &str,
+) -> AppResult<String> {
+    move_to_disabled_mods(paths, instance_dir, filename)
+}
+
 /// Safely disables a mod by moving it from `mods/` to `.helios/disabled_mods/` (reversible).
 pub async fn disable_mod(
     paths: &Paths,
@@ -513,7 +535,7 @@ pub async fn disable_mod(
     Ok((moved_to, read_installed_mods(paths, instance_id)))
 }
 
-fn slug_candidates(raw: &str, loader: &str) -> Vec<String> {
+pub(crate) fn slug_candidates(raw: &str, loader: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut push = |s: String| {
         let t = s.trim().to_ascii_lowercase();
@@ -555,7 +577,7 @@ fn slug_candidates(raw: &str, loader: &str) -> Vec<String> {
     out
 }
 
-fn normalize_alnum(s: &str) -> String {
+pub(crate) fn normalize_alnum(s: &str) -> String {
     s.chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()
@@ -665,6 +687,8 @@ pub struct InstalledMod {
     pub installed_at: String,
     #[serde(default)]
     pub file_size: u64,
+    #[serde(default = "default_modrinth_source")]
+    pub source: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -748,6 +772,7 @@ pub fn read_installed_mods(paths: &Paths, instance_id: &str) -> Vec<InstalledMod
                     icon_url: None,
                     installed_at: String::new(),
                     file_size: size,
+                    source: String::new(),
                 });
             }
         }
@@ -916,6 +941,7 @@ pub async fn install_mod(
         icon_url: proj.icon_url.clone(),
         installed_at: Utc::now().to_rfc3339(),
         file_size: file.size,
+        source: "modrinth".to_string(),
     };
     mods.insert(0, record.clone());
     save_installed_mods(&instance_dir, &mods)?;
@@ -1164,7 +1190,7 @@ pub async fn resolve_and_install_missing_mod(
     install_mod_with_deps(paths, instance, &best.project_id, &ver.id, progress).await
 }
 
-fn contains_version_segment(haystack: &str, needle: &str) -> bool {
+pub(crate) fn contains_version_segment(haystack: &str, needle: &str) -> bool {
     let h = haystack.to_ascii_lowercase();
     let n = needle.trim().to_ascii_lowercase();
     if n.is_empty() {
@@ -1185,7 +1211,7 @@ fn contains_version_segment(haystack: &str, needle: &str) -> bool {
     false
 }
 
-fn is_protocol_like_version(v: &str) -> bool {
+pub(crate) fn is_protocol_like_version(v: &str) -> bool {
     let t = v.trim();
     if t.is_empty() || t.len() > 5 {
         return false;
@@ -1657,6 +1683,8 @@ pub struct ModUpdateCandidate {
     pub latest_version_number: String,
     pub file_size: u64,
     pub icon_url: Option<String>,
+    #[serde(default = "default_modrinth_source")]
+    pub source: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -1685,7 +1713,11 @@ fn mod_backups_dir(instance_dir: &std::path::Path) -> PathBuf {
     meta_dir(instance_dir).join("mod_backups")
 }
 
-pub async fn check_mod_updates(paths: &Paths, instance: &Instance) -> AppResult<Vec<ModUpdateCandidate>> {
+pub async fn check_mod_updates(
+    paths: &Paths,
+    instance: &Instance,
+    cf_api_key: Option<&str>,
+) -> AppResult<Vec<ModUpdateCandidate>> {
     let instance_dir = paths.instance_dir(&instance.id);
     let tracked = read_tracked_mods(&instance_dir);
     let candidates: Vec<InstalledMod> = tracked
@@ -1694,19 +1726,36 @@ pub async fn check_mod_updates(paths: &Paths, instance: &Instance) -> AppResult<
         .collect();
     let loader = instance.loader.clone();
     let mc_version = instance.version_id.clone();
+    let cf_key_owned = cf_api_key.map(str::trim).filter(|s| !s.is_empty()).map(|s| s.to_string());
 
     let mut out = Vec::new();
     let mut results = stream::iter(candidates)
         .map(|m| {
             let loader = loader.clone();
             let mc_version = mc_version.clone();
+            let cf_key = cf_key_owned.clone();
             async move {
-                let versions = project_versions(&m.project_id, &mc_version, &loader, &m.project_type)
+                let is_cf = crate::core::curseforge::is_cf_id(&m.project_id);
+                let versions = if is_cf {
+                    let key = cf_key.as_deref()?;
+                    crate::core::curseforge::project_versions(
+                        key,
+                        &m.project_id,
+                        &mc_version,
+                        &loader,
+                        &m.project_type,
+                    )
                     .await
-                    .ok()?;
+                    .ok()?
+                } else {
+                    project_versions(&m.project_id, &mc_version, &loader, &m.project_type)
+                        .await
+                        .ok()?
+                };
                 let latest = versions
                     .iter()
-                    .find(|v| v.version_type == "release")
+                    .find(|v| v.version_type == "release" && v.primary_file().is_some_and(|f| !f.url.is_empty()))
+                    .or_else(|| versions.iter().find(|v| v.primary_file().is_some_and(|f| !f.url.is_empty())))
                     .or_else(|| versions.first())?;
                 if latest.id == m.version_id {
                     return None;
@@ -1723,6 +1772,7 @@ pub async fn check_mod_updates(paths: &Paths, instance: &Instance) -> AppResult<
                     latest_version_number: latest.version_number.clone(),
                     file_size: file.size,
                     icon_url: m.icon_url,
+                    source: if is_cf { "curseforge".to_string() } else { "modrinth".to_string() },
                 })
             }
         })
@@ -1741,10 +1791,11 @@ pub async fn update_all_mods(
     paths: &Paths,
     instance: &Instance,
     auto_backup_worlds: bool,
+    cf_api_key: Option<&str>,
     progress: &Progress,
 ) -> AppResult<ModUpdateOutcome> {
     progress.stage("mod", "Проверяем обновления модов…", 0);
-    let updates = check_mod_updates(paths, instance).await?;
+    let updates = check_mod_updates(paths, instance, cf_api_key).await?;
     if updates.is_empty() {
         progress.done("Все моды уже актуальны");
         return Ok(ModUpdateOutcome {
@@ -1817,18 +1868,39 @@ pub async fn update_all_mods(
     let mut skipped: Vec<String> = Vec::new();
     let mut ready_to_commit: Vec<PreparedUpdate> = Vec::new();
     let quiet = Progress::none();
+    let cf_key_owned = cf_api_key.map(str::trim).filter(|s| !s.is_empty()).map(|s| s.to_string());
     let mut dl_stream = stream::iter(updates.into_iter())
         .map(|upd| {
             let instance_dir = instance_dir.clone();
             let quiet = quiet.clone();
+            let cf_key = cf_key_owned.clone();
             async move {
-                let (proj, version) = tokio::try_join!(
-                    project(&upd.project_id),
-                    version_by_id(&upd.latest_version_id)
-                )
-                .map_err(|e| (upd.title.clone(), e.to_string()))?;
+                let is_cf = crate::core::curseforge::is_cf_id(&upd.project_id);
+                let (proj, version) = if is_cf {
+                    let Some(key) = cf_key.as_deref() else {
+                        return Err((upd.title.clone(), "Не задан API-ключ CurseForge".to_string()));
+                    };
+                    tokio::try_join!(
+                        crate::core::curseforge::project(key, &upd.project_id),
+                        crate::core::curseforge::version_by_id(key, &upd.latest_version_id)
+                    )
+                    .map_err(|e| (upd.title.clone(), e.to_string()))?
+                } else {
+                    tokio::try_join!(
+                        project(&upd.project_id),
+                        version_by_id(&upd.latest_version_id)
+                    )
+                    .map_err(|e| (upd.title.clone(), e.to_string()))?
+                };
                 if !version.project_id.eq_ignore_ascii_case(&proj.id) {
-                    return Err((upd.title.clone(), "Версия не принадлежит проекту Modrinth".to_string()));
+                    return Err((
+                        upd.title.clone(),
+                        if is_cf {
+                            "Файл не принадлежит проекту CurseForge".to_string()
+                        } else {
+                            "Версия не принадлежит проекту Modrinth".to_string()
+                        },
+                    ));
                 }
                 let folder = folder_for_type(&proj.project_type)
                     .ok_or_else(|| (upd.title.clone(), "Неподдерживаемый тип контента".to_string()))?;
@@ -1836,7 +1908,17 @@ pub async fn update_all_mods(
                     .primary_file()
                     .ok_or_else(|| (upd.title.clone(), "У версии нет файлов для скачивания".to_string()))?
                     .clone();
-                if !is_modrinth_cdn_url(&file.url) {
+                if is_cf {
+                    if file.url.trim().is_empty() {
+                        return Err((
+                            upd.title.clone(),
+                            "Автор запретил автоскачивание через API CurseForge".to_string(),
+                        ));
+                    }
+                    if !crate::core::curseforge::is_curseforge_cdn_url(&file.url) {
+                        return Err((upd.title.clone(), "Ссылка на файл не ведёт на CDN CurseForge".to_string()));
+                    }
+                } else if !is_modrinth_cdn_url(&file.url) {
                     return Err((upd.title.clone(), "Ссылка на файл не ведёт на CDN Modrinth".to_string()));
                 }
                 let filename = sanitize_filename(&file.filename)
@@ -1915,6 +1997,7 @@ pub async fn update_all_mods(
             icon_url: item.proj.icon_url.clone(),
             installed_at: Utc::now().to_rfc3339(),
             file_size: item.file.size,
+            source: item.upd.source.clone(),
         };
         added_filenames.push((record.project_type.clone(), record.filename.clone()));
         mods.insert(0, record);
@@ -2344,6 +2427,8 @@ mod tests {
             date_modified: String::new(),
             latest_version: None,
             color: None,
+            source: "modrinth".into(),
+            website_url: None,
         }
     }
 
@@ -2387,6 +2472,7 @@ mod tests {
                 hashes: ModrinthHashes::default(),
             }],
             dependencies: vec![],
+            source: "modrinth".into(),
         };
         let list = vec![
             mk("v_new", "1.20.1-1.5.51.2549", "sophisticatedcore-1.20.1-1.5.51.2549.jar"),

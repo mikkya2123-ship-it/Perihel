@@ -187,6 +187,68 @@ pub fn delete_server_token(paths: &Paths, server_id: &str) -> AppResult<()> {
     Ok(())
 }
 
+// Reserved slot containing colons so no valid server_id (checked by safe_id) can ever collide.
+const CURSEFORGE_KEY_SLOT: &str = ":curseforge_api_key:";
+
+pub fn set_curseforge_api_key(paths: &Paths, key: &str) -> AppResult<()> {
+    let trimmed = key.trim();
+    let mut map = read_map(paths);
+    if trimmed.is_empty() {
+        map.remove(CURSEFORGE_KEY_SLOT);
+    } else {
+        if trimmed.len() > 512 || trimmed.chars().any(|c| c.is_control()) {
+            return Err(AppError::msg("Некорректный формат API-ключа CurseForge"));
+        }
+        map.insert(CURSEFORGE_KEY_SLOT.to_string(), trimmed.to_string());
+    }
+    write_map(paths, &map)
+}
+
+pub fn delete_curseforge_api_key(paths: &Paths) -> AppResult<()> {
+    let mut map = read_map(paths);
+    if map.remove(CURSEFORGE_KEY_SLOT).is_some() {
+        write_map(paths, &map)?;
+    }
+    Ok(())
+}
+
+/// Returns `(key, source)` where `source` is `"saved"`, `"env"`, or `"embedded"`.
+pub fn get_curseforge_api_key_with_source(paths: &Paths) -> Option<(String, &'static str)> {
+    if let Some(saved) = read_map(paths).remove(CURSEFORGE_KEY_SLOT) {
+        let trimmed = saved.trim();
+        if !trimmed.is_empty() {
+            return Some((trimmed.to_string(), "saved"));
+        }
+    }
+    if let Ok(env_key) = std::env::var("HELIOS_CF_API_KEY") {
+        let trimmed = env_key.trim();
+        if !trimmed.is_empty() {
+            return Some((trimmed.to_string(), "env"));
+        }
+    }
+    if let Some(built) = option_env!("HELIOS_CF_API_KEY") {
+        let trimmed = built.trim();
+        if !trimmed.is_empty() {
+            return Some((trimmed.to_string(), "embedded"));
+        }
+    }
+    None
+}
+
+pub fn get_curseforge_api_key(paths: &Paths) -> Option<String> {
+    get_curseforge_api_key_with_source(paths).map(|(k, _)| k)
+}
+
+pub fn curseforge_key_source(paths: &Paths) -> &'static str {
+    get_curseforge_api_key_with_source(paths)
+        .map(|(_, src)| src)
+        .unwrap_or("none")
+}
+
+pub fn has_curseforge_api_key(paths: &Paths) -> bool {
+    get_curseforge_api_key_with_source(paths).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,6 +274,25 @@ mod tests {
         }
         delete_server_token(&paths, id).unwrap();
         assert!(!has_server_token(&paths, id));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn dpapi_roundtrip_stores_and_deletes_curseforge_key() {
+        let base = std::env::temp_dir().join(format!("helios-cf-sec-{}", Uuid::new_v4()));
+        let paths = Paths::new(base.clone());
+        set_curseforge_api_key(&paths, "$2a$10$test_cf_key_value").unwrap();
+        let (k, src) = get_curseforge_api_key_with_source(&paths).unwrap();
+        assert_eq!(k, "$2a$10$test_cf_key_value");
+        assert_eq!(src, "saved");
+        assert!(set_server_token(&paths, CURSEFORGE_KEY_SLOT, "nope").is_err());
+        #[cfg(windows)]
+        {
+            let raw = std::fs::read(secrets_file(&paths)).unwrap();
+            assert!(!String::from_utf8_lossy(&raw).contains("test_cf_key_value"));
+        }
+        delete_curseforge_api_key(&paths).unwrap();
+        assert!(read_map(&paths).get(CURSEFORGE_KEY_SLOT).is_none());
         let _ = std::fs::remove_dir_all(&base);
     }
 }
