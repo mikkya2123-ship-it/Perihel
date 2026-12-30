@@ -5,6 +5,9 @@ import { getLang, isEn, setLang, t } from './i18n.js';
 import { translateBackendText } from './i18n-backend.js';
 import { openModal, openDrawer, closeActiveModal, closeActiveDrawer, confirmDialog } from './modals.js';
 import { initLiquidGlass, setGlassEnabled, setGlassMotion } from './glass.js';
+import { initDropletPickers, syncDropletPickersTheme } from './droplet-picker.js';
+import { initNewYearSnow, syncNewYearSnow } from './newyear-snow.js';
+import { syncNewYearGarland } from './newyear-garland.js';
 import { syncBlackHoleMotion } from './black-hole-shader.js';
 import { syncAuroraMotion } from './aurora-shader.js';
 import { syncMcIslandMotion } from './mc-island-shader.js';
@@ -113,8 +116,10 @@ function applySettingsToDom() {
   document.body.classList.toggle('theme-newyear', theme === 'newyear');
   document.body.classList.toggle('reduce-motion', reduce);
   syncNewYearOverlay(theme === 'newyear');
+  syncNewYearSnow();
   setGlassEnabled(theme !== 'minecraft' && s.liquidGlass !== false);
   setGlassMotion(reduce || Boolean(reducedMotionMedia?.matches));
+  syncDropletPickersTheme();
   syncBlackHoleMotion();
   syncAuroraMotion();
   syncMcIslandMotion();
@@ -125,49 +130,28 @@ function applySettingsToDom() {
 function syncNewYearOverlay(active) {
   let layer = document.getElementById('ny-decor');
   if (!active) {
+    syncNewYearGarland(false);
     layer?.remove();
     return;
   }
-  if (layer) return;
-  layer = document.createElement('div');
-  layer.id = 'ny-decor';
-  layer.className = 'ny-decor';
-  layer.setAttribute('aria-hidden', 'true');
-  const flakes = Array.from({ length: 26 }, (_, i) => {
-    const left = ((i * 37.3 + 9) % 100).toFixed(1);
-    const size = (1.6 + (i % 4) * 0.9).toFixed(1);
-    const dur = (11 + (i % 7) * 2.6).toFixed(1);
-    const delay = (-(i * 1.9)).toFixed(1);
-    const drift = ((i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 6)).toFixed(0);
-    const op = (0.16 + (i % 4) * 0.09).toFixed(2);
-    return `<span class="ny-flake-drop" style="--x:${left}%;--sz:${size}px;--dur:${dur}s;--del:${delay}s;--drift:${drift}px;--op:${op}"></span>`;
-  }).join('');
-  const swags = Array.from({ length: Math.max(15, Math.ceil((window.innerWidth || 1920) / 180) + 2) }, (_, s) => {
-    const bulbs = [
-      { x: 22.5, y: 4.2 },
-      { x: 67.5, y: 6.7 },
-      { x: 112.5, y: 6.7 },
-      { x: 157.5, y: 4.2 },
-    ]
-      .map((pt, b) => {
-        const idx = s * 4 + b;
-        const c = ((s + b) % 4) + 1;
-        const dur = (2.6 + (idx % 3) * 0.65).toFixed(2);
-        const del = (-((idx * 0.73) % 3.8)).toFixed(2);
-        return `<span class="ny-bulb ny-bulb-${c}" style="left:${pt.x}px;top:${pt.y}px;--dur:${dur}s;--del:${del}s"></span>`;
-      })
-      .join('');
-    return `<div class="ny-swag">
-      <svg class="ny-wire-svg" width="180" height="16" viewBox="0 0 180 16" fill="none" aria-hidden="true">
-        <path d="M 0 2 Q 90 12 180 2" stroke="rgba(4, 10, 12, 0.78)" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M 0 2 Q 90 12 180 2" stroke="rgba(42, 74, 70, 0.92)" stroke-width="1.2" stroke-linecap="round"/>
-        <path d="M 0 1.7 Q 90 11.7 180 1.7" stroke="rgba(243, 207, 122, 0.22)" stroke-width="0.6" stroke-linecap="round"/>
-      </svg>
-      ${bulbs}
-    </div>`;
-  }).join('');
-  layer.innerHTML = `<div class="ny-garland-bar">${swags}</div><div class="ny-snow-layer">${flakes}</div>`;
-  document.body.appendChild(layer);
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'ny-decor';
+    layer.className = 'ny-decor';
+    layer.setAttribute('aria-hidden', 'true');
+    const flakes = Array.from({ length: 26 }, (_, i) => {
+      const left = ((i * 37.3 + 9) % 100).toFixed(1);
+      const size = (1.6 + (i % 4) * 0.9).toFixed(1);
+      const dur = (11 + (i % 7) * 2.6).toFixed(1);
+      const delay = (-(i * 1.9)).toFixed(1);
+      const drift = ((i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 6)).toFixed(0);
+      const op = (0.16 + (i % 4) * 0.09).toFixed(2);
+      return `<span class="ny-flake-drop" style="--x:${left}%;--sz:${size}px;--dur:${dur}s;--del:${delay}s;--drift:${drift}px;--op:${op}"></span>`;
+    }).join('');
+    layer.innerHTML = `<div class="ny-snow-layer">${flakes}</div>`;
+    document.body.appendChild(layer);
+  }
+  syncNewYearGarland(true);
 }
 
 reducedMotionMedia?.addEventListener?.('change', () => {
@@ -459,6 +443,8 @@ function renderView({ keepScroll = false } = {}) {
     currentView.mount?.(root);
     addIconGuards(root);
     initLiquidGlass(root);
+    initDropletPickers(root);
+    initNewYearSnow(root);
     if (keepScroll) {
       main.scrollTop = scroll;
       requestAnimationFrame(() => {
@@ -1104,6 +1090,11 @@ const ctx = {
   openExportMrpackModal,
   importInstanceMrpack,
   saveSettingsPatch,
+  nextTaskId: () => `task-${++state.taskSeq}`,
+  refreshChrome: () => {
+    renderTitlebar();
+    renderRail();
+  },
   get lang() {
     return getLang();
   },
@@ -1185,6 +1176,19 @@ async function bindBackendEvents() {
     const code = payload.code;
     toast(t(`Локальный сервер остановлен${code !== null && code !== undefined ? ` (код ${code})` : ''}.`, `Local server stopped${code !== null && code !== undefined ? ` (code ${code})` : ''}.`), code && code !== 0 ? 'error' : 'info', 4200);
     if (state.route === 'servers') renderView({ keepScroll: true });
+  });
+
+  await listen('worlds-backed-up', (payload) => {
+    const count = Number(payload?.count) || 0;
+    if (!count) return;
+    toast(
+      t(`Автокопия миров сохранена (${count}).`, `Auto-backup saved for ${count} world${count === 1 ? '' : 's'}.`),
+      'info',
+      3200
+    );
+    if (state.route === 'instances' && state.instanceTab === 'worlds' && state.selectedInstanceId === payload?.instanceId) {
+      renderView({ keepScroll: true });
+    }
   });
 }
 

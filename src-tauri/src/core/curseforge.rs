@@ -170,9 +170,137 @@ async fn cf_get_json(api_key: &str, path: &str, query: &[(&str, String)]) -> App
         .map_err(|e| AppError::msg(format!("Некорректный ответ CurseForge API: {e}")))
 }
 
+pub(crate) async fn cf_post_json(api_key: &str, path: &str, body: &Value) -> AppResult<Value> {
+    let key = api_key.trim();
+    if key.is_empty() {
+        return Err(AppError::msg(
+            "Не задан API-ключ CurseForge. Добавьте бесплатный ключ с console.curseforge.com в Настройках.",
+        ));
+    }
+    let resp = client()
+        .post(format!("{CURSEFORGE_API}{path}"))
+        .header("x-api-key", key)
+        .header("Accept", "application/json")
+        .json(body)
+        .send()
+        .await
+        .map_err(|e| connection_error("Не удалось связаться с CurseForge", &e))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(status_error(status, "Запрос к CurseForge"));
+    }
+    resp.json::<Value>()
+        .await
+        .map_err(|e| AppError::msg(format!("Некорректный ответ CurseForge API: {e}")))
+}
+
+#[derive(Clone, Debug)]
+pub struct BulkCfFileMeta {
+    pub file_id: u64,
+    pub mod_id: u64,
+    pub file_name: String,
+    pub display_name: String,
+    pub download_url: Option<String>,
+    pub file_length: u64,
+    pub sha1: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct BulkCfModMeta {
+    pub mod_id: u64,
+    pub name: String,
+    pub slug: String,
+    pub website_url: String,
+    pub author: String,
+    pub icon_url: Option<String>,
+    pub class_id: u64,
+}
+
+/// Fetches up to hundreds of CurseForge file descriptors in batches of 100 via `POST /v1/mods/files`.
+pub async fn get_files_bulk(api_key: &str, file_ids: &[u64]) -> AppResult<Vec<BulkCfFileMeta>> {
+    let mut out = Vec::new();
+    for chunk in file_ids.chunks(100) {
+        let body = json!({ "fileIds": chunk });
+        let resp = cf_post_json(api_key, "/mods/files", &body).await?;
+        if let Some(arr) = resp.get("data").and_then(|v| v.as_array()) {
+            for item in arr {
+                let Some(file_id) = item.get("id").and_then(|v| v.as_u64()) else {
+                    continue;
+                };
+                let mod_id = item.get("modId").and_then(|v| v.as_u64()).unwrap_or(0);
+                let file_name = item.get("fileName").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                let display_name = item.get("displayName").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                let download_url = clean_cf_url(item.get("downloadUrl").and_then(|v| v.as_str()));
+                let file_length = item.get("fileLength").and_then(|v| v.as_u64()).unwrap_or(0);
+                let sha1 = extract_sha1_hash(item.get("hashes").and_then(|v| v.as_array()).map(|v| &**v));
+                out.push(BulkCfFileMeta {
+                    file_id,
+                    mod_id,
+                    file_name,
+                    display_name,
+                    download_url,
+                    file_length,
+                    sha1,
+                });
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Fetches metadata for CurseForge mods in batches of 100 via `POST /v1/mods`.
+pub async fn get_mods_bulk(api_key: &str, mod_ids: &[u64]) -> AppResult<Vec<BulkCfModMeta>> {
+    let mut out = Vec::new();
+    for chunk in mod_ids.chunks(100) {
+        let body = json!({ "modIds": chunk });
+        let resp = cf_post_json(api_key, "/mods", &body).await?;
+        if let Some(arr) = resp.get("data").and_then(|v| v.as_array()) {
+            for item in arr {
+                let Some(mod_id) = item.get("id").and_then(|v| v.as_u64()) else {
+                    continue;
+                };
+                let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                let slug = item.get("slug").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                let website_url = item
+                    .get("links")
+                    .and_then(|l| l.get("websiteUrl"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| s.starts_with("https://"))
+                    .unwrap_or_else(|| format!("https://www.curseforge.com/projects/{mod_id}"));
+                let author = item
+                    .get("authors")
+                    .and_then(|v| v.as_array())
+                    .and_then(|a| a.first())
+                    .and_then(|o| o.get("name"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let icon_url = clean_cf_url(item.get("logo").and_then(|l| l.get("thumbnailUrl")).and_then(|v| v.as_str()));
+                let class_id = item.get("classId").and_then(|v| v.as_u64()).unwrap_or(6);
+                out.push(BulkCfModMeta {
+                    mod_id,
+                    name,
+                    slug,
+                    website_url,
+                    author,
+                    icon_url,
+                    class_id,
+                });
+            }
+        }
+    }
+    Ok(out)
+}
+
 pub async fn validate_key(api_key: &str) -> AppResult<()> {
-    let query = vec![("classId", "6".to_string())];
-    let _ = cf_get_json(api_key, &format!("/categories?gameId={MINECRAFT_GAME_ID}"), &query).await?;
+    // `/v1/categories` is cached publicly at CloudFront and returns 200 even without a valid key;
+    // `/v1/mods/search` strictly enforces `x-api-key`.
+    let query = vec![
+        ("gameId", MINECRAFT_GAME_ID.to_string()),
+        ("pageSize", "1".to_string()),
+    ];
+    let _ = cf_get_json(api_key, "/mods/search", &query).await?;
     Ok(())
 }
 

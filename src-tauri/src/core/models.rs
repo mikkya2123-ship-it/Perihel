@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const LAUNCHER_VERSION: &str = "1.0.6";
+pub const LAUNCHER_VERSION: &str = "1.0.7";
 
 fn default_true() -> bool {
     true
@@ -138,6 +138,10 @@ fn default_language() -> String {
     "ru".to_string()
 }
 
+fn default_backup_limit() -> u32 {
+    5
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -173,6 +177,16 @@ pub struct Settings {
     pub update_repo: String,
     #[serde(default = "default_true")]
     pub auto_backup_worlds: bool,
+    #[serde(default)]
+    pub auto_backup_on_launch: bool,
+    #[serde(default = "default_true")]
+    pub auto_backup_on_exit: bool,
+    #[serde(default = "default_backup_limit")]
+    pub world_backup_limit: u32,
+    #[serde(default = "default_true")]
+    pub discord_rpc_enabled: bool,
+    #[serde(default)]
+    pub discord_client_id: String,
     #[serde(default = "default_true")]
     pub telemetry_enabled: bool,
     #[serde(default)]
@@ -202,6 +216,11 @@ impl Default for Settings {
             active_skin: None,
             update_repo: String::new(),
             auto_backup_worlds: true,
+            auto_backup_on_launch: false,
+            auto_backup_on_exit: true,
+            world_backup_limit: default_backup_limit(),
+            discord_rpc_enabled: true,
+            discord_client_id: String::new(),
             telemetry_enabled: true,
             telemetry_notice_seen: false,
             telemetry_url: String::new(),
@@ -216,6 +235,17 @@ impl Settings {
             return self.ms_client_id.trim().to_string();
         }
         std::env::var("HELIOS_MS_CLIENT_ID")
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    }
+
+    pub fn effective_discord_client_id(&self) -> String {
+        let own = self.discord_client_id.trim();
+        if !own.is_empty() {
+            return own.to_string();
+        }
+        std::env::var("HELIOS_DISCORD_CLIENT_ID")
             .unwrap_or_default()
             .trim()
             .to_string()

@@ -1,4 +1,5 @@
 import { openCleanupModal } from './cleanup-modal.js';
+import { openLauncherImportModal, openShareExportModal } from './import-share-modal.js';
 import { icon, instanceArt, loaderGlyph } from '../icons.js';
 import { t, tp, isEn } from '../i18n.js';
 import {
@@ -62,7 +63,7 @@ export function createInstancesView(ctx) {
           <p>${t('Каждая сборка хранит свои моды, миры, ресурспаки и настройки отдельно. Общие библиотеки, ресурсы и Java кэшируются один раз на весь Helios.', 'Each instance keeps its own mods, worlds, resource packs, and settings. Shared libraries, assets, and Java are cached once across Helios.')}</p>
         </div>
         <div class="view-head-actions">
-          <button type="button" class="btn btn-ghost" data-import-mrpack>${icon('archive', 16)} ${t('Импорт .mrpack', 'Import .mrpack')}</button>
+          <button type="button" class="btn btn-ghost" data-open-import-hub>${icon('archive', 16)} ${t('Импорт / Код', 'Import / Code')}</button>
           <button type="button" class="btn btn-primary" data-new-instance>${icon('plus', 16)} ${t('Новый инстанс', 'New instance')}</button>
         </div>
       </header>
@@ -162,6 +163,7 @@ export function createInstancesView(ctx) {
         <button type="button" class="btn btn-quiet btn-sm" data-folder="${esc(inst.id)}">${icon('folder', 14)} ${t('Папка сборки', 'Open folder')}</button>
         <button type="button" class="btn btn-quiet btn-sm" data-cleanup-mods="${esc(inst.id)}">${icon('sparkles', 14)} ${t('Очистить моды', 'Clean up mods')}</button>
         <button type="button" class="btn btn-quiet btn-sm" data-diagnose="${esc(inst.id)}">${icon('zap', 14)} ${t('Анализ логов', 'Analyze logs')}</button>
+        <button type="button" class="btn btn-quiet btn-sm" data-share-instance="${esc(inst.id)}">${icon('copy', 14)} ${t('Поделиться', 'Share')}</button>
         <button type="button" class="btn btn-quiet btn-sm" data-export-mrpack="${esc(inst.id)}">${icon('upload', 14)} ${t('Экспорт .mrpack', 'Export .mrpack')}</button>
         <button type="button" class="btn btn-quiet btn-sm" data-duplicate="${esc(inst.id)}">${icon('copy', 14)} ${t('Дублировать', 'Duplicate')}</button>
         <button type="button" class="btn btn-quiet btn-sm" data-delete="${esc(inst.id)}" style="color:var(--danger)">${icon('trash', 14)} ${t('Удалить', 'Delete')}</button>
@@ -277,7 +279,18 @@ export function createInstancesView(ctx) {
     root.addEventListener('click', async (event) => {
       const btn = event.target.closest('button');
       if (!btn) return;
-      if (btn.matches('[data-import-mrpack]')) return void ctx.importInstanceMrpack?.();
+      if (btn.matches('[data-open-import-hub]')) {
+        return openLauncherImportModal(ctx, 'launchers', () => {
+          ctx.state.selectedInstanceId = ctx.data.settings.activeInstance;
+          ctx.rerender({ keepScroll: true });
+        });
+      }
+      if (btn.matches('[data-import-mrpack]')) {
+        return openLauncherImportModal(ctx, 'modpack', () => {
+          ctx.state.selectedInstanceId = ctx.data.settings.activeInstance;
+          ctx.rerender({ keepScroll: true });
+        });
+      }
       if (btn.matches('[data-new-instance]')) return void ctx.openCreateModal();
       if (btn.matches('[data-go-versions]')) return void ctx.navigate('versions');
       if (btn.matches('[data-select]')) {
@@ -437,6 +450,9 @@ export function createInstancesView(ctx) {
       }
       if (btn.matches('[data-diagnose]')) {
         return void ctx.openCrashModal?.(sel.id, null);
+      }
+      if (btn.matches('[data-share-instance]')) {
+        return openShareExportModal(ctx, sel);
       }
       if (btn.matches('[data-export-mrpack]')) {
         return void ctx.openExportMrpackModal?.(sel.id);

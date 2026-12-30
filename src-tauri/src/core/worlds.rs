@@ -470,11 +470,16 @@ fn zip_directory(src: &Path, zip_path: &Path) -> AppResult<(u64, usize)> {
     Ok((size, count))
 }
 
-pub fn backup_world(
+fn is_auto_reason(reason: &str) -> bool {
+    matches!(reason, "auto-mod-update" | "auto-launch" | "auto-exit")
+}
+
+pub fn backup_world_with_limit(
     paths: &Paths,
     instance_id: &str,
     world_folder: &str,
     reason: &str,
+    max_auto_per_world: usize,
 ) -> AppResult<WorldBackup> {
     let safe_folder = sanitize_filename(world_folder)?;
     let saves = paths.instance_dir(instance_id).join("saves");
@@ -499,25 +504,45 @@ pub fn backup_world(
     let dest = backups_dir(paths, instance_id).join(&filename);
     let (size_bytes, _) = zip_directory(&world_dir, &dest)?;
 
+    let clean_reason = match reason {
+        "auto-mod-update" => "auto-mod-update",
+        "auto-launch" => "auto-launch",
+        "auto-exit" => "auto-exit",
+        _ => "manual",
+    };
+
     let record = WorldBackup {
         id,
-        world_folder: safe_folder,
+        world_folder: safe_folder.clone(),
         world_name,
         filename,
         created_at: Utc::now().to_rfc3339(),
         size_bytes,
-        reason: if reason == "auto-mod-update" {
-            "auto-mod-update".to_string()
-        } else {
-            "manual".to_string()
-        },
+        reason: clean_reason.to_string(),
     };
     let mut index = read_backup_index(paths, instance_id);
     index.insert(0, record.clone());
-    // Keep at most 30 backups per instance index, pruning oldest auto backups cleanly.
-    while index.len() > 30 {
-        if let Some(old_pos) = index.iter().rposition(|b| b.reason == "auto-mod-update") {
-            let old = index.remove(old_pos);
+
+    // Prune oldest auto backups for this world folder beyond `max_auto_per_world` (never deleting manual backups).
+    let per_world_limit = max_auto_per_world.clamp(1, 30);
+    let mut auto_seen = 0usize;
+    let mut keep = Vec::with_capacity(index.len());
+    for item in index.into_iter() {
+        if item.world_folder == safe_folder && is_auto_reason(&item.reason) {
+            auto_seen += 1;
+            if auto_seen > per_world_limit {
+                if let Ok(f) = sanitize_filename(&item.filename) {
+                    let _ = std::fs::remove_file(backups_dir(paths, instance_id).join(f));
+                }
+                continue;
+            }
+        }
+        keep.push(item);
+    }
+    // Global safety cap for auto backups across all worlds in one instance.
+    while keep.iter().filter(|b| is_auto_reason(&b.reason)).count() > 50 {
+        if let Some(old_pos) = keep.iter().rposition(|b| is_auto_reason(&b.reason)) {
+            let old = keep.remove(old_pos);
             if let Ok(f) = sanitize_filename(&old.filename) {
                 let _ = std::fs::remove_file(backups_dir(paths, instance_id).join(f));
             }
@@ -525,21 +550,39 @@ pub fn backup_world(
             break;
         }
     }
-    save_backup_index(paths, instance_id, &index)?;
+    save_backup_index(paths, instance_id, &keep)?;
     Ok(record)
 }
 
-pub fn auto_backup_all_worlds(paths: &Paths, instance_id: &str, reason: &str) -> usize {
+pub fn backup_world(
+    paths: &Paths,
+    instance_id: &str,
+    world_folder: &str,
+    reason: &str,
+) -> AppResult<WorldBackup> {
+    backup_world_with_limit(paths, instance_id, world_folder, reason, 5)
+}
+
+pub fn auto_backup_all_worlds_with_limit(
+    paths: &Paths,
+    instance_id: &str,
+    reason: &str,
+    max_auto_per_world: usize,
+) -> usize {
     let worlds = list_worlds(paths, instance_id);
     let mut count = 0usize;
     for world in worlds.into_iter().take(10) {
         if world.size_bytes <= 512 * 1024 * 1024
-            && backup_world(paths, instance_id, &world.folder, reason).is_ok()
+            && backup_world_with_limit(paths, instance_id, &world.folder, reason, max_auto_per_world).is_ok()
         {
             count += 1;
         }
     }
     count
+}
+
+pub fn auto_backup_all_worlds(paths: &Paths, instance_id: &str, reason: &str) -> usize {
+    auto_backup_all_worlds_with_limit(paths, instance_id, reason, 5)
 }
 
 pub fn list_world_backups(paths: &Paths, instance_id: &str) -> Vec<WorldBackup> {

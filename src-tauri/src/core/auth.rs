@@ -432,7 +432,26 @@ pub async fn ensure_fresh_session(session: Session, settings: &Settings) -> AppR
     refresh_microsoft_session(&session, &client_id).await
 }
 
-pub fn offline_profile(username: &str, license_confirmed: bool) -> AppResult<(Session, StoredProfile)> {
+pub fn normalize_profile_uuid(raw: &str) -> AppResult<String> {
+    let hex: String = raw
+        .trim()
+        .chars()
+        .filter(|c| *c != '-')
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if hex.len() != 32 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(AppError::msg(
+            "Некорректный UUID профиля (ожидается 32 шестнадцатеричных символа).",
+        ));
+    }
+    Ok(hex)
+}
+
+pub fn offline_profile_with_uuid(
+    username: &str,
+    uuid_override: Option<&str>,
+    license_confirmed: bool,
+) -> AppResult<(Session, StoredProfile)> {
     if !license_confirmed {
         return Err(AppError::msg(
             "Подтвердите, что у вас есть лицензионная копия Minecraft: Java Edition — без этого локальный профиль недоступен.",
@@ -454,11 +473,16 @@ pub fn offline_profile(username: &str, license_confirmed: bool) -> AppResult<(Se
             "Это имя зарезервировано Windows и не может использоваться для профиля.",
         ));
     }
-    // Exact Minecraft Java Edition UUID.nameUUIDFromBytes("OfflinePlayer:<name>") = raw MD5 + v3/RFC4122 bits
-    let mut hash = md5_rfc1321(format!("OfflinePlayer:{name}").as_bytes());
-    hash[6] = (hash[6] & 0x0f) | 0x30;
-    hash[8] = (hash[8] & 0x3f) | 0x80;
-    let uuid = Uuid::from_bytes(hash).simple().to_string();
+    let uuid = match uuid_override.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => normalize_profile_uuid(raw)?,
+        None => {
+            // Exact Minecraft Java Edition UUID.nameUUIDFromBytes("OfflinePlayer:<name>") = raw MD5 + v3/RFC4122 bits
+            let mut hash = md5_rfc1321(format!("OfflinePlayer:{name}").as_bytes());
+            hash[6] = (hash[6] & 0x0f) | 0x30;
+            hash[8] = (hash[8] & 0x3f) | 0x80;
+            Uuid::from_bytes(hash).simple().to_string()
+        }
+    };
     let session = Session::offline(name, &uuid);
     let stored = StoredProfile {
         kind: "offline".into(),
@@ -466,6 +490,10 @@ pub fn offline_profile(username: &str, license_confirmed: bool) -> AppResult<(Se
         uuid,
     };
     Ok((session, stored))
+}
+
+pub fn offline_profile(username: &str, license_confirmed: bool) -> AppResult<(Session, StoredProfile)> {
+    offline_profile_with_uuid(username, None, license_confirmed)
 }
 
 fn md5_rfc1321(input: &[u8]) -> [u8; 16] {
@@ -541,5 +569,14 @@ mod offline_uuid_tests {
         assert_eq!(stored.uuid, "b50ad385829d3141a2167e7d7539ba7f");
         assert!(offline_profile("CON", true).is_err());
         assert!(offline_profile("NUL", true).is_err());
+
+        let (_, imported) = offline_profile_with_uuid(
+            "PrismPlayer",
+            Some("12345678-1234-4234-8234-1234567890AB"),
+            true,
+        )
+        .unwrap();
+        assert_eq!(imported.uuid, "123456781234423482341234567890ab");
+        assert!(offline_profile_with_uuid("PrismPlayer", Some("not-a-uuid"), true).is_err());
     }
 }

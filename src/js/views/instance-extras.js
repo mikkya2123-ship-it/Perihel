@@ -61,7 +61,15 @@ export function renderWorldsTab(inst, worldsState) {
             .map(
               (b) => `<div class="backup-row">
                 <div class="backup-body">
-                  <div class="backup-title">${esc(b.worldName)} <span class="tag">${b.reason === 'auto-mod-update' ? t('авто перед обновлением модов', 'auto before mod update') : t('вручную', 'manual')}</span></div>
+                  <div class="backup-title">${esc(b.worldName)} <span class="tag">${
+                    b.reason === 'auto-mod-update'
+                      ? t('авто перед обновлением модов', 'auto before mod update')
+                      : b.reason === 'auto-launch'
+                        ? t('авто перед запуском', 'auto on launch')
+                        : b.reason === 'auto-exit'
+                          ? t('авто при выходе', 'auto on exit')
+                          : t('вручную', 'manual')
+                  }</span></div>
                   <div class="backup-meta">${esc(fmtDate(b.createdAt, { time: true }))} · ${esc(fmtBytes(b.sizeBytes))}</div>
                 </div>
                 <div class="backup-actions">

@@ -67,6 +67,35 @@ export function createSettingsView(ctx) {
     renderCfCardStatus();
   }
 
+  let discordStatus = { state: 'disabled', connected: false, configured: false, enabled: false, loading: true };
+
+  function discordStatusText(st) {
+    if (st.loading) return t('Проверяем…', 'Checking…');
+    if (st.state === 'connected') return t('Подключено', 'Connected');
+    if (st.state === 'missing_client_id') return t('Нужен App ID', 'Needs App ID');
+    if (st.state === 'discord_not_running') return t('Discord не найден', 'Discord not running');
+    return t('Выключено', 'Off');
+  }
+
+  function renderDiscordStatus() {
+    if (!rootEl) return;
+    const badge = rootEl.querySelector('[data-discord-status]');
+    if (badge) {
+      badge.textContent = discordStatusText(discordStatus);
+      badge.className = `tag ${discordStatus.state === 'connected' ? 'tag-strong' : 'tag-cf-off'}`;
+    }
+  }
+
+  async function loadDiscordStatus() {
+    try {
+      const res = await ctx.api.invoke('discord_rpc_status');
+      discordStatus = { ...(res || {}), loading: false };
+    } catch {
+      discordStatus = { state: 'disabled', connected: false, configured: false, enabled: false, loading: false };
+    }
+    renderDiscordStatus();
+  }
+
   function styleRefs() {
     if (!rootEl) return null;
     return {
@@ -118,6 +147,11 @@ export function createSettingsView(ctx) {
       theme: selectedTheme,
       language: getLang(),
       autoBackupWorlds: Boolean(rootEl.querySelector('#set-auto-backup')?.checked),
+      autoBackupOnLaunch: Boolean(rootEl.querySelector('#set-backup-launch')?.checked),
+      autoBackupOnExit: Boolean(rootEl.querySelector('#set-backup-exit')?.checked),
+      worldBackupLimit: Math.min(20, Math.max(1, Math.round(Number(rootEl.querySelector('#set-backup-limit')?.value)) || 5)),
+      discordRpcEnabled: Boolean(rootEl.querySelector('#set-discord-enabled')?.checked),
+      discordClientId: rootEl.querySelector('#set-discord-id')?.value.trim() || '',
       updateRepo: rootEl.querySelector('#set-update-repo')?.value.trim() || '',
       telemetryEnabled: Boolean(rootEl.querySelector('#set-telemetry')?.checked),
     };
@@ -154,6 +188,11 @@ export function createSettingsView(ctx) {
       theme: normalizeTheme(s.theme),
       language: s.language === 'en' ? 'en' : 'ru',
       autoBackupWorlds: s.autoBackupWorlds !== false,
+      autoBackupOnLaunch: Boolean(s.autoBackupOnLaunch),
+      autoBackupOnExit: s.autoBackupOnExit !== false,
+      worldBackupLimit: Math.min(20, Math.max(1, Number(s.worldBackupLimit) || 5)),
+      discordRpcEnabled: s.discordRpcEnabled !== false,
+      discordClientId: s.discordClientId || '',
       updateRepo: s.updateRepo || '',
       telemetryEnabled: s.telemetryEnabled !== false,
     };
@@ -196,6 +235,27 @@ export function createSettingsView(ctx) {
                 <div class="pref-desc">${t('Перед массовым обновлением модов Helios сохраняет резервные копии миров в <code>.helios/world_backups</code>.', 'Before bulk mod updates, Helios backs up your worlds to <code>.helios/world_backups</code>.')}</div>
               </div>
               <label class="switch"><input type="checkbox" id="set-auto-backup" ${initial.autoBackupWorlds ? 'checked' : ''} aria-label="${t('Автокопия миров', 'Auto-backup worlds')}"><span class="switch-track"></span></label>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Автокопия миров при выходе из игры', 'Auto-backup worlds on game exit')}</div>
+                <div class="pref-desc">${t('После закрытия Minecraft автоматически сохраняет свежую копию каждого мира (до 512 МБ).', 'Automatically backs up each world (up to 512 MB) after Minecraft closes.')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-backup-exit" ${initial.autoBackupOnExit ? 'checked' : ''} aria-label="${t('Автокопия при выходе', 'Auto-backup on exit')}"><span class="switch-track"></span></label>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Автокопия миров перед запуском', 'Auto-backup worlds before launch')}</div>
+                <div class="pref-desc">${t('Создаёт страховочную копию прямо перед стартом игры (может добавить пару секунд к запуску).', 'Creates a safety backup right before launch (may add a couple seconds to startup).')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-backup-launch" ${initial.autoBackupOnLaunch ? 'checked' : ''} aria-label="${t('Автокопия перед запуском', 'Auto-backup on launch')}"><span class="switch-track"></span></label>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Лимит автокопий на мир', 'Auto-backup limit per world')}</div>
+                <div class="pref-desc">${t('Старые автокопии удаляются автоматически. Копии, созданные вручную, не трогаются.', 'Oldest auto-backups are pruned automatically. Manual backups are never deleted.')}</div>
+              </div>
+              <input class="input" id="set-backup-limit" type="number" min="1" max="20" step="1" value="${initial.worldBackupLimit}" style="width:82px;padding:0 8px;text-align:center">
             </div>
             <div class="field">
               <label class="field-label" for="set-java-path">${t('Путь к Java', 'Java path')} <span class="optional">${t('необязательно', 'optional')}</span></label>
@@ -334,8 +394,25 @@ export function createSettingsView(ctx) {
             <h3>${t('Обновления Helios', 'Helios updates')}</h3>
             <label class="field-label" for="set-update-repo" style="margin-top:6px">${t('GitHub-репозиторий релизов', 'GitHub releases repository')}</label>
             <input class="input" id="set-update-repo" autocomplete="off" spellcheck="false" placeholder="mikkya2123-ship-it/Helios-Releases" value="${esc(initial.updateRepo)}">
-            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.6')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.6')}” button in the titlebar.`)}</p>
+            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.7')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.7')}” button in the titlebar.`)}</p>
             <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" data-open-updater>${icon('refresh', 14)} ${t('Проверить сейчас', 'Check now')}</button>
+          </div>
+          <div class="storage-card">
+            <div class="cf-settings-head">
+              <h3>Discord Rich Presence</h3>
+              <span class="tag tag-cf-off" data-discord-status>${t('Проверяем…', 'Checking…')}</span>
+            </div>
+            <div class="pref-row" style="padding:4px 0 10px;border:0">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Показывать статус в Discord', 'Show activity in Discord')}</div>
+                <div class="pref-desc">${t('«Играет в Helios · <сборка>» с версией Minecraft, загрузчиком и таймером.', '“Playing Helios · <instance>” with Minecraft version, loader, and timer.')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-discord-enabled" ${initial.discordRpcEnabled ? 'checked' : ''} aria-label="Discord Rich Presence"><span class="switch-track"></span></label>
+            </div>
+            <label class="field-label" for="set-discord-id">${t('Discord Application ID', 'Discord Application ID')}</label>
+            <input class="input" id="set-discord-id" autocomplete="off" spellcheck="false" placeholder="1234567890123456789" value="${esc(initial.discordClientId)}">
+            <p class="field-hint" style="margin-top:6px">${t('Создайте бесплатное приложение в Discord Developer Portal и вставьте его Application ID (также поддерживается <code>HELIOS_DISCORD_CLIENT_ID</code>).', 'Create a free app in the Discord Developer Portal and paste its Application ID (<code>HELIOS_DISCORD_CLIENT_ID</code> env var also works).')}</p>
+            <button type="button" class="link-btn cf-console-link" data-open-discord-portal>${t('Открыть Developer Portal', 'Open Developer Portal')} ${icon('external', 12)}</button>
           </div>
           <div class="storage-card">
             <h3>${t('Отчёты об ошибках', 'Error reporting')}</h3>
@@ -350,7 +427,7 @@ export function createSettingsView(ctx) {
           </div>
           <div class="storage-card">
             <h3>${t('О приложении', 'About')}</h3>
-            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.6')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
+            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.7')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
             <p class="about-line">${t('Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge или NeoForge. Minecraft является товарным знаком Mojang Synergies AB.', 'Unofficial launcher. Not affiliated with Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge, or NeoForge. Minecraft is a trademark of Mojang Synergies AB.')}</p>
             <p class="about-line">${t('Приватность: токены Microsoft живут в памяти до закрытия окна, настройки и инстансы хранятся локально. Отправка обезличенных отчётов об ошибках отключается переключателем выше.', 'Privacy: Microsoft tokens live in memory until the window closes; settings and instances are stored locally. Anonymized error reports can be disabled using the toggle above.')}</p>
           </div>
@@ -375,6 +452,16 @@ export function createSettingsView(ctx) {
     if (bhShader) bhShader.checked = initial.blackHoleShader;
     const autoBk = rootEl.querySelector('#set-auto-backup');
     if (autoBk) autoBk.checked = initial.autoBackupWorlds;
+    const bkExit = rootEl.querySelector('#set-backup-exit');
+    if (bkExit) bkExit.checked = initial.autoBackupOnExit;
+    const bkLaunch = rootEl.querySelector('#set-backup-launch');
+    if (bkLaunch) bkLaunch.checked = initial.autoBackupOnLaunch;
+    const bkLim = rootEl.querySelector('#set-backup-limit');
+    if (bkLim) bkLim.value = String(initial.worldBackupLimit);
+    const dcEn = rootEl.querySelector('#set-discord-enabled');
+    if (dcEn) dcEn.checked = initial.discordRpcEnabled;
+    const dcId = rootEl.querySelector('#set-discord-id');
+    if (dcId) dcId.value = initial.discordClientId || '';
     const updRepo = rootEl.querySelector('#set-update-repo');
     if (updRepo) updRepo.value = initial.updateRepo || '';
     const tele = rootEl.querySelector('#set-telemetry');
@@ -426,6 +513,7 @@ export function createSettingsView(ctx) {
       inp.addEventListener('change', updateDirty);
     });
     void loadCfStatus();
+    void loadDiscordStatus();
     if (ctx.state.focusCurseForgeSettings) {
       ctx.state.focusCurseForgeSettings = false;
       requestAnimationFrame(() => {
@@ -476,6 +564,10 @@ export function createSettingsView(ctx) {
       }
       if (btn.matches('[data-open-updater]')) {
         ctx.openChangelogModal?.();
+        return;
+      }
+      if (btn.matches('[data-open-discord-portal]')) {
+        void ctx.openExternal('https://discord.com/developers/applications');
         return;
       }
       if (btn.matches('[data-open-cf-console]')) {
@@ -576,7 +668,7 @@ export function createSettingsView(ctx) {
           return;
         }
         btn.disabled = true;
-        const original = btn.innerHTML;
+        const labelHtml = `${icon('check', 15)} ${t('Сохранить настройки', 'Save settings')}`;
         btn.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Сохраняем…', 'Saving…')}`;
         try {
           await ctx.saveSettingsPatch(patch);
@@ -586,12 +678,16 @@ export function createSettingsView(ctx) {
           closeDrawer();
           dirty = false;
           btn.disabled = false;
-          btn.innerHTML = original;
+          btn.innerHTML = labelHtml;
           updateDirty();
+          void loadDiscordStatus();
+          setTimeout(() => {
+            if (rootEl?.isConnected) void loadDiscordStatus();
+          }, 700);
           ctx.toast(t('Настройки сохранены и применены.', 'Settings saved and applied.'), 'success');
         } catch (error) {
           btn.disabled = false;
-          btn.innerHTML = original;
+          btn.innerHTML = labelHtml;
           ctx.toast(normalizeError(error), 'error', 6500);
         }
       }

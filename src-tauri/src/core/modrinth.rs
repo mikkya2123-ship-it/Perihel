@@ -41,7 +41,7 @@ fn is_modrinth_cdn_url(url: &str) -> bool {
     host == "cdn.modrinth.com" || host.ends_with(".modrinth.com") || host.ends_with(".modrinth.tech")
 }
 
-fn is_helios_internal_path(rel: &str) -> bool {
+pub(crate) fn is_helios_internal_path(rel: &str) -> bool {
     let norm = rel.replace('\\', "/");
     let trimmed = norm.trim_start_matches("./");
     trimmed.eq_ignore_ascii_case(".helios")
@@ -705,12 +705,48 @@ pub struct ModpackMeta {
     pub file_count: usize,
 }
 
-fn meta_dir(instance_dir: &std::path::Path) -> PathBuf {
+pub(crate) fn meta_dir(instance_dir: &std::path::Path) -> PathBuf {
     instance_dir.join(".helios")
 }
 
-fn installed_mods_file(instance_dir: &std::path::Path) -> PathBuf {
+pub(crate) fn installed_mods_file(instance_dir: &std::path::Path) -> PathBuf {
     meta_dir(instance_dir).join("installed_mods.json")
+}
+
+pub(crate) fn write_tracked_mods(instance_dir: &std::path::Path, mods: &[InstalledMod]) -> AppResult<()> {
+    let bytes = serde_json::to_vec_pretty(mods)?;
+    crate::core::paths::atomic_write_bytes(&installed_mods_file(instance_dir), &bytes)
+}
+
+pub(crate) async fn lookup_versions_by_sha1(
+    hashes: &[String],
+) -> AppResult<HashMap<String, ModrinthVersion>> {
+    if hashes.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let mut out = HashMap::new();
+    for chunk in hashes.chunks(100) {
+        let body = serde_json::json!({
+            "hashes": chunk,
+            "algorithm": "sha1"
+        });
+        let resp = client()
+            .post(format!("{MODRINTH_API}/version_files"))
+            .header("Accept", "application/json")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| connection_error("Не удалось проверить хэши модов на Modrinth", &e))?;
+        if !resp.status().is_success() {
+            continue;
+        }
+        if let Ok(map) = resp.json::<HashMap<String, ModrinthVersion>>().await {
+            for (h, v) in map {
+                out.insert(h.to_ascii_lowercase(), v);
+            }
+        }
+    }
+    Ok(out)
 }
 
 pub(crate) fn read_tracked_mods(instance_dir: &std::path::Path) -> Vec<InstalledMod> {

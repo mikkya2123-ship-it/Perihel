@@ -3,15 +3,89 @@ import { t, tp, isEn } from '../i18n.js';
 import { esc, normalizeError, fmtDate, fmtBytes } from '../ui.js';
 import { openModal } from '../modals.js';
 
-export const APP_DISPLAY_VERSION = '1.0.6';
+export const APP_DISPLAY_VERSION = '1.0.7';
 const DEFAULT_UPDATE_REPO = 'mikkya2123-ship-it/Helios-Releases';
 
 export const CHANGELOG = [
   {
-    version: '1.0.6',
+    version: '1.0.7',
     get tag() {
       return t('Текущая версия', 'Current version');
     },
+    get title() {
+      return t(
+        'Импорт из других лаунчеров, CurseForge .zip, коды сборок, Discord RPC, автобэкапы и дизайн',
+        'Launcher import, CurseForge .zip, share codes, Discord RPC, auto-backups & visuals'
+      );
+    },
+    sections: [
+      {
+        get heading() {
+          return t('Импорт и обмен сборками', 'Import & sharing');
+        },
+        get items() {
+          return [
+            t(
+              'Перенос сборок из Prism Launcher, Freesm Launcher, Modrinth App, TLauncher и Legacy Launcher с выбором компонентов (моды, миры, конфиги, ресурспаки, шейдеры, options.txt, servers.dat) и произвольной папки.',
+              'Import instances from Prism Launcher, Freesm Launcher, Modrinth App, TLauncher, and Legacy Launcher with selective components (mods, worlds, configs, resource packs, shaders, options.txt, servers.dat) or a custom folder.'
+            ),
+            t(
+              'Перенос офлайн-профилей из Prism / Freesm с точным UUID, чтобы не терялись инвентарь и приваты на серверах.',
+              'Import offline profiles from Prism / Freesm preserving their exact UUID so server inventories and claims stay intact.'
+            ),
+            t(
+              'Единая кнопка «Импорт / Код» теперь принимает и .mrpack, и модпаки CurseForge .zip (manifest.json, overrides/, докачка с проверкой SHA-1 и список прямых ссылок для ручной загрузки, если API недоступен или ограничен автором).',
+              'Unified “Import / Code” button now handles both .mrpack and CurseForge .zip modpacks (manifest.json, overrides/, SHA-1 verified downloads, and direct links when the API key is missing or distribution is restricted).'
+            ),
+            t(
+              'Кнопка «Поделиться» создаёт короткий код HELIOS1-... или лёгкий файл .hpack с модами, конфигами и сервером для servers.dat.',
+              '“Share” generates a compact HELIOS1-... code or a lightweight .hpack file with mods, optional configs, and a server entry for servers.dat.'
+            ),
+          ];
+        },
+      },
+      {
+        get heading() {
+          return t('Discord, миры и фиксы', 'Discord, worlds & fixes');
+        },
+        get items() {
+          return [
+            t(
+              'Отключаемый Discord Rich Presence через локальный IPC-пайп: статус «Играет в Helios · <сборка>», версия Minecraft, загрузчик и таймер (требуется ваш Discord Application ID в Настройках или HELIOS_DISCORD_CLIENT_ID).',
+              'Toggleable Discord Rich Presence over local IPC pipe showing “Playing Helios · <instance>”, Minecraft version, loader, and elapsed timer (requires your Discord Application ID in Settings or HELIOS_DISCORD_CLIENT_ID).'
+            ),
+            t(
+              'Автокопии миров при выходе из игры и перед запуском с настраиваемым лимитом автокопий на мир (1–20; ручные копии не удаляются) и уведомлениями.',
+              'Auto-backups on game exit and launch with a configurable per-world limit (1–20; manual backups are never pruned) and toast notifications.'
+            ),
+            t(
+              'Исправлена проверка ключа CurseForge (через /v1/mods/search вместо кэшированного /v1/categories) и очистка имени файла .hpack от запрещённых символов Windows.',
+              'Fixed CurseForge key validation (/v1/mods/search instead of cached /v1/categories) and sanitized .hpack save filenames for Windows.'
+            ),
+          ];
+        },
+      },
+      {
+        get heading() {
+          return t('Оформление', 'Visuals');
+        },
+        get items() {
+          return [
+            t(
+              'Выпадающие списки Liquid Glass теперь раскрываются плавной каплей прямо из кнопки с исправленной рамкой и поведением при частых кликах.',
+              'Liquid Glass pickers now expand as a smooth droplet directly from their button, with fixed hover borders and rapid-click stability.'
+            ),
+            t(
+              'В новогодней теме добавлен физический снег на кнопках и карточках (на 2D Canvas, реагирует на курсор) и реалистичная гирлянда с плавной сменой режимов и лёгким покачиванием.',
+              'Added physical 2D Canvas snow across buttons and cards in the New Year theme (reacts to cursor) and realistic fairy lights with smooth crossfading modes and gentle sway.'
+            ),
+          ];
+        },
+      },
+    ],
+  },
+  {
+    version: '1.0.6',
     get title() {
       return t('Поддержка CurseForge и подсветка обновлений в шапке окна', 'CurseForge catalog support & titlebar update glow');
     },

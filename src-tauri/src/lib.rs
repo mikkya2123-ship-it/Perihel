@@ -1,10 +1,13 @@
 pub mod core;
 
 use crate::core::auth::{self, DeviceStartView, PollOutcome};
+use crate::core::cf_modpack::{self, CfModpackInstallReport};
 use crate::core::crash::{self, CrashAnalysis};
 use crate::core::curseforge;
+use crate::core::discord_rpc::{self, DiscordRpcStatus};
 use crate::core::error::{AppError, AppResult};
 use crate::core::launch::{self, QuickPlay};
+use crate::core::launcher_import::{self, ExternalDiscoveryResult, ImportExternalOptions};
 use crate::core::loaders::{self, LoaderVersion};
 use crate::core::local_server::{self, ServerProperties};
 use crate::core::mod_cleanup::{
@@ -27,6 +30,7 @@ use crate::core::secrets;
 use crate::core::server_sync::{self, KickDiagnosis, ModSyncDiff, ServerManifest};
 use crate::core::servers::{self, ServerPingResult};
 use crate::core::servers_dat;
+use crate::core::share_pack::{self, ShareImportReport, SharePackPreview, ShareServer};
 use crate::core::state::RunningLocalServer;
 use crate::core::skins::{self, ApplySkinOutcome, SavedSkin, SkinSearchResult, SkinTag};
 use crate::core::state::AppState;
@@ -774,6 +778,16 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub auto_backup_worlds: Option<bool>,
     #[serde(default)]
+    pub auto_backup_on_launch: Option<bool>,
+    #[serde(default)]
+    pub auto_backup_on_exit: Option<bool>,
+    #[serde(default)]
+    pub world_backup_limit: Option<u32>,
+    #[serde(default)]
+    pub discord_rpc_enabled: Option<bool>,
+    #[serde(default)]
+    pub discord_client_id: Option<String>,
+    #[serde(default)]
     pub update_repo: Option<String>,
     #[serde(default)]
     pub telemetry_enabled: Option<bool>,
@@ -863,7 +877,25 @@ fn save_ms_client_id(state: State<'_, AppState>, ms_client_id: String) -> Result
     to_err(state.write_store(&snapshot))?;
     {
         let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
-        guard.store = snapshot;
+        guard.store = snapshot.clone();
+    }
+    discord_rpc::configure(
+        snapshot.settings.discord_rpc_enabled,
+        &snapshot.settings.effective_discord_client_id(),
+    );
+    if !snapshot.settings.discord_rpc_enabled {
+        discord_rpc::clear();
+    } else {
+        let running_one = state.runtime.lock().ok().and_then(|g| {
+            g.running.iter().next().and_then(|(id, game)| {
+                g.store.instances.iter().find(|i| &i.id == id).map(|inst| (inst.name.clone(), inst.version_id.clone(), inst.loader.clone(), game.started_at))
+            })
+        });
+        if let Some((name, ver, loader, started)) = running_one {
+            discord_rpc::set_playing(&name, &ver, &loader, started);
+        } else {
+            discord_rpc::set_in_launcher();
+        }
     }
     to_err(state.bootstrap())
 }
@@ -914,6 +946,25 @@ fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> Result<Boo
         if let Some(auto_backup) = patch.auto_backup_worlds {
             settings.auto_backup_worlds = auto_backup;
         }
+        if let Some(b) = patch.auto_backup_on_launch {
+            settings.auto_backup_on_launch = b;
+        }
+        if let Some(b) = patch.auto_backup_on_exit {
+            settings.auto_backup_on_exit = b;
+        }
+        if let Some(limit) = patch.world_backup_limit {
+            settings.world_backup_limit = limit.clamp(1, 20);
+        }
+        if let Some(enabled) = patch.discord_rpc_enabled {
+            settings.discord_rpc_enabled = enabled;
+        }
+        if let Some(cid_raw) = &patch.discord_client_id {
+            let clean = cid_raw.trim().to_string();
+            if !clean.is_empty() && (!(15..=24).contains(&clean.len()) || !clean.bytes().all(|b| b.is_ascii_digit())) {
+                return Err("Discord Application ID должен содержать 15–24 цифры (или оставьте поле пустым)".into());
+            }
+            settings.discord_client_id = clean;
+        }
         if let Some(repo_raw) = &patch.update_repo {
             settings.update_repo = to_err(updates::validate_repo(repo_raw))?;
         }
@@ -933,7 +984,25 @@ fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> Result<Boo
     to_err(state.write_store(&snapshot))?;
     {
         let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
-        guard.store = snapshot;
+        guard.store = snapshot.clone();
+    }
+    discord_rpc::configure(
+        snapshot.settings.discord_rpc_enabled,
+        &snapshot.settings.effective_discord_client_id(),
+    );
+    if !snapshot.settings.discord_rpc_enabled {
+        discord_rpc::clear();
+    } else {
+        let running_one = state.runtime.lock().ok().and_then(|g| {
+            g.running.iter().next().and_then(|(id, game)| {
+                g.store.instances.iter().find(|i| &i.id == id).map(|inst| (inst.name.clone(), inst.version_id.clone(), inst.loader.clone(), game.started_at))
+            })
+        });
+        if let Some((name, ver, loader, started)) = running_one {
+            discord_rpc::set_playing(&name, &ver, &loader, started);
+        } else {
+            discord_rpc::set_in_launcher();
+        }
     }
     to_err(state.bootstrap())
 }
@@ -1039,6 +1108,17 @@ async fn launch_inner(
         if let Err(err) = servers_dat::seed_popular_if_needed(&state.paths, &instance.id) {
             eprintln!("[helios] popular servers.dat seed failed: {err}");
         }
+    }
+
+    if settings.auto_backup_on_launch {
+        progress.stage("prepare", "Делаем автокопию миров перед запуском…", 0);
+        let p_bak = state.paths.clone();
+        let iid_bak = instance.id.clone();
+        let lim = settings.world_backup_limit.clamp(1, 20) as usize;
+        let _ = tokio::task::spawn_blocking(move || {
+            worlds::auto_backup_all_worlds_with_limit(&p_bak, &iid_bak, "auto-launch", lim)
+        })
+        .await;
     }
 
     let plan = launch::build_launch_plan(
@@ -1170,8 +1250,13 @@ async fn launch_inner(
         let elapsed = (ended - started_at).max(0) as u64;
         let state_handle = app_exit.state::<AppState>();
         let mut total_playtime = elapsed;
+        let mut backup_on_exit = false;
+        let mut backup_limit = 5usize;
+        let mut remaining_game: Option<(String, String, String, i64)> = None;
         if let Ok(mut guard) = state_handle.runtime.lock() {
             guard.running.remove(&exit_instance_id);
+            backup_on_exit = guard.store.settings.auto_backup_on_exit;
+            backup_limit = guard.store.settings.world_backup_limit.clamp(1, 20) as usize;
             if let Some(slot) = guard
                 .store
                 .instances
@@ -1181,9 +1266,17 @@ async fn launch_inner(
                 slot.playtime_secs = slot.playtime_secs.saturating_add(elapsed);
                 total_playtime = slot.playtime_secs;
             }
+            remaining_game = guard.running.iter().next().and_then(|(id, game)| {
+                guard.store.instances.iter().find(|i| &i.id == id).map(|inst| (inst.name.clone(), inst.version_id.clone(), inst.loader.clone(), game.started_at))
+            });
             let snapshot = guard.store.clone();
             drop(guard);
             let _ = state_handle.write_store(&snapshot);
+        }
+        if let Some((name, ver, loader, started)) = remaining_game {
+            discord_rpc::set_playing(&name, &ver, &loader, started);
+        } else {
+            discord_rpc::set_in_launcher();
         }
         let _ = app_exit.emit(
             "game-exit",
@@ -1194,8 +1287,22 @@ async fn launch_inner(
                 "playtimeSecs": total_playtime
             }),
         );
+        if backup_on_exit {
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            let p_bak = state_handle.paths.clone();
+            let iid_bak = exit_instance_id.clone();
+            let count = tokio::task::spawn_blocking(move || {
+                worlds::auto_backup_all_worlds_with_limit(&p_bak, &iid_bak, "auto-exit", backup_limit)
+            })
+            .await
+            .unwrap_or(0);
+            if count > 0 {
+                let _ = app_exit.emit("worlds-backed-up", json!({ "instanceId": exit_instance_id, "count": count }));
+            }
+        }
     });
 
+    discord_rpc::set_playing(&instance.name, &instance.version_id, &instance.loader, started_at);
     progress.done("Игра запущена");
     let _ = app.emit(
         "game-started",
@@ -2012,7 +2119,25 @@ fn save_update_repo(state: State<'_, AppState>, repo: String) -> Result<Bootstra
     to_err(state.write_store(&snapshot))?;
     {
         let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
-        guard.store = snapshot;
+        guard.store = snapshot.clone();
+    }
+    discord_rpc::configure(
+        snapshot.settings.discord_rpc_enabled,
+        &snapshot.settings.effective_discord_client_id(),
+    );
+    if !snapshot.settings.discord_rpc_enabled {
+        discord_rpc::clear();
+    } else {
+        let running_one = state.runtime.lock().ok().and_then(|g| {
+            g.running.iter().next().and_then(|(id, game)| {
+                g.store.instances.iter().find(|i| &i.id == id).map(|inst| (inst.name.clone(), inst.version_id.clone(), inst.loader.clone(), game.started_at))
+            })
+        });
+        if let Some((name, ver, loader, started)) = running_one {
+            discord_rpc::set_playing(&name, &ver, &loader, started);
+        } else {
+            discord_rpc::set_in_launcher();
+        }
     }
     to_err(state.bootstrap())
 }
@@ -2432,7 +2557,25 @@ fn save_server(
     to_err(state.write_store(&snapshot))?;
     {
         let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
-        guard.store = snapshot;
+        guard.store = snapshot.clone();
+    }
+    discord_rpc::configure(
+        snapshot.settings.discord_rpc_enabled,
+        &snapshot.settings.effective_discord_client_id(),
+    );
+    if !snapshot.settings.discord_rpc_enabled {
+        discord_rpc::clear();
+    } else {
+        let running_one = state.runtime.lock().ok().and_then(|g| {
+            g.running.iter().next().and_then(|(id, game)| {
+                g.store.instances.iter().find(|i| &i.id == id).map(|inst| (inst.name.clone(), inst.version_id.clone(), inst.loader.clone(), game.started_at))
+            })
+        });
+        if let Some((name, ver, loader, started)) = running_one {
+            discord_rpc::set_playing(&name, &ver, &loader, started);
+        } else {
+            discord_rpc::set_in_launcher();
+        }
     }
     to_err(state.bootstrap())
 }
@@ -2467,7 +2610,25 @@ async fn delete_server(state: State<'_, AppState>, id: String) -> Result<Bootstr
     to_err(state.write_store(&snapshot))?;
     {
         let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
-        guard.store = snapshot;
+        guard.store = snapshot.clone();
+    }
+    discord_rpc::configure(
+        snapshot.settings.discord_rpc_enabled,
+        &snapshot.settings.effective_discord_client_id(),
+    );
+    if !snapshot.settings.discord_rpc_enabled {
+        discord_rpc::clear();
+    } else {
+        let running_one = state.runtime.lock().ok().and_then(|g| {
+            g.running.iter().next().and_then(|(id, game)| {
+                g.store.instances.iter().find(|i| &i.id == id).map(|inst| (inst.name.clone(), inst.version_id.clone(), inst.loader.clone(), game.started_at))
+            })
+        });
+        if let Some((name, ver, loader, started)) = running_one {
+            discord_rpc::set_playing(&name, &ver, &loader, started);
+        } else {
+            discord_rpc::set_in_launcher();
+        }
     }
     to_err(state.bootstrap())
 }
@@ -3112,7 +3273,25 @@ fn save_telemetry_settings(
     to_err(state.write_store(&snapshot))?;
     {
         let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
-        guard.store = snapshot;
+        guard.store = snapshot.clone();
+    }
+    discord_rpc::configure(
+        snapshot.settings.discord_rpc_enabled,
+        &snapshot.settings.effective_discord_client_id(),
+    );
+    if !snapshot.settings.discord_rpc_enabled {
+        discord_rpc::clear();
+    } else {
+        let running_one = state.runtime.lock().ok().and_then(|g| {
+            g.running.iter().next().and_then(|(id, game)| {
+                g.store.instances.iter().find(|i| &i.id == id).map(|inst| (inst.name.clone(), inst.version_id.clone(), inst.loader.clone(), game.started_at))
+            })
+        });
+        if let Some((name, ver, loader, started)) = running_one {
+            discord_rpc::set_playing(&name, &ver, &loader, started);
+        } else {
+            discord_rpc::set_in_launcher();
+        }
     }
     to_err(state.bootstrap())
 }
@@ -3446,6 +3625,646 @@ fn set_instance_skin(
     to_err(state.bootstrap())
 }
 
+// ------------------------------ External launcher import, CF zip, share packs & Discord RPC ------------------------------
+
+#[tauri::command]
+fn discord_rpc_status() -> DiscordRpcStatus {
+    discord_rpc::status()
+}
+
+#[tauri::command]
+async fn discover_external_launchers() -> Result<ExternalDiscoveryResult, String> {
+    tokio::task::spawn_blocking(launcher_import::discover_external_launchers)
+        .await
+        .map_err(|e| format!("Ошибка поиска лаунчеров: {e}"))
+}
+
+#[tauri::command]
+async fn scan_custom_launcher_folder(path: Option<String>) -> Result<Option<ExternalDiscoveryResult>, String> {
+    let target = match path.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        Some(p) => p,
+        None => {
+            let picked = tokio::task::spawn_blocking(|| {
+                system::pick_folder_dialog("Выберите папку лаунчера или инстанса (Prism / Freesm / Modrinth / .minecraft)")
+            })
+            .await
+            .map_err(|e| format!("Ошибка диалога: {e}"))?
+            .map_err(|e| e.to_string())?;
+            let Some(p) = picked else {
+                return Ok(None);
+            };
+            p
+        }
+    };
+    let res = tokio::task::spawn_blocking(move || launcher_import::scan_custom_external_folder(std::path::Path::new(&target)))
+        .await
+        .map_err(|e| format!("Ошибка сканирования папки: {e}"))?
+        .map_err(|e| e.to_string())?;
+    Ok(Some(res))
+}
+
+#[tauri::command]
+fn import_offline_profile(
+    state: State<'_, AppState>,
+    username: String,
+    uuid: String,
+    license_confirmed: bool,
+) -> Result<crate::core::models::AccountView, String> {
+    let (session, stored) = auth::offline_profile_with_uuid(&username, Some(&uuid), license_confirmed)
+        .map_err(|e| e.to_string())?;
+    let snapshot = {
+        let guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let mut next = guard.store.clone();
+        next.settings.stored_profile = Some(stored);
+        next.settings.offline_license_confirmed = true;
+        next
+    };
+    to_err(state.write_store(&snapshot))?;
+    {
+        let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        guard.session = Some(session.clone());
+        guard.session_gen = guard.session_gen.wrapping_add(1);
+        guard.pending_device = None;
+        guard.store = snapshot;
+    }
+    Ok(session.view())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportExternalOutcome {
+    bootstrap: BootstrapData,
+    summary: launcher_import::ExternalImportSummary,
+}
+
+#[tauri::command]
+async fn import_external_instance(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    opts: ImportExternalOptions,
+    task_id: String,
+) -> Result<ImportExternalOutcome, String> {
+    let raw_name = opts.name.trim();
+    if raw_name.is_empty() {
+        return Err("Укажите название сборки".into());
+    }
+    let mc_version = crate::core::paths::safe_id(&opts.mc_version)
+        .map_err(|_| "Укажите корректную версию Minecraft (например 1.20.1)".to_string())?;
+    let loader = opts.loader.trim().to_ascii_lowercase();
+    if !valid_loader(&loader) {
+        return Err("Неизвестный загрузчик".into());
+    }
+    let loader_version = opts
+        .loader_version
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|v| crate::core::paths::safe_id(v).ok());
+
+    let instance = {
+        let guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let mut name: String = raw_name.chars().take(60).collect();
+        let mut counter = 2;
+        while guard.store.instances.iter().any(|i| i.name == name) {
+            let suffix = format!(" ({counter})");
+            let base: String = raw_name.chars().take(60 - suffix.chars().count()).collect();
+            name = format!("{base}{suffix}");
+            counter += 1;
+        }
+        let settings = guard.store.settings.clone();
+        Instance {
+            id: Uuid::new_v4().to_string(),
+            name,
+            avatar: "default".into(),
+            version_id: mc_version,
+            loader: loader.clone(),
+            loader_version: if loader == "vanilla" { None } else { loader_version },
+            resolved_version_id: None,
+            memory_mb: settings.default_memory_mb,
+            created_at: Utc::now().to_rfc3339(),
+            last_played: None,
+            playtime_secs: 0,
+            launch_count: 0,
+            skin_id: None,
+            optimize_jvm: settings.optimize_jvm,
+            custom_jvm_args: Vec::new(),
+            resolution: None,
+            notes: if opts.source_label.trim().is_empty() {
+                "Перенесено из другого лаунчера".into()
+            } else {
+                format!("Перенесено из {}", opts.source_label.trim())
+            },
+        }
+    };
+    let progress = progress_for(&app, &task_id);
+    let summary = match launcher_import::copy_external_instance(&state.paths, &instance.id, &opts, &progress).await {
+        Ok(s) => s,
+        Err(e) => {
+            let _ = tokio::fs::remove_dir_all(state.paths.instance_dir(&instance.id)).await;
+            progress.fail("Перенос сборки не удался", &e.to_string());
+            return Err(e.to_string());
+        }
+    };
+    let snapshot = {
+        let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        guard.store.instances.push(instance.clone());
+        guard.store.settings.active_instance = Some(instance.id.clone());
+        guard.store.clone()
+    };
+    to_err(state.write_store(&snapshot))?;
+    let bootstrap = to_err(state.bootstrap())?;
+    Ok(ImportExternalOutcome { bootstrap, summary })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportModpackAutoOutcome {
+    kind: String, // "mrpack" | "curseforge"
+    bootstrap: BootstrapData,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cf_report: Option<CfModpackInstallReport>,
+}
+
+#[tauri::command]
+async fn import_modpack_auto(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    task_id: String,
+) -> Result<Option<ImportModpackAutoOutcome>, String> {
+    let chosen = tokio::task::spawn_blocking(|| {
+        system::pick_open_file_dialog(
+            "Импорт модпака (.mrpack или CurseForge .zip)",
+            "Модпаки (*.mrpack;*.zip)|*.mrpack;*.zip|Все файлы (*.*)|*.*",
+        )
+    })
+    .await
+    .map_err(|e| format!("Ошибка диалога: {e}"))?
+    .map_err(|e| e.to_string())?;
+    let Some(path_str) = chosen else {
+        return Ok(None);
+    };
+    let archive_path = std::path::PathBuf::from(&path_str);
+    let progress = progress_for(&app, &task_id);
+
+    if cf_modpack::is_curseforge_modpack(&archive_path) {
+        let result: AppResult<ImportModpackAutoOutcome> = async {
+            let plan = cf_modpack::resolve_local_cf_zip(&archive_path)?;
+            let instance = {
+                let guard = state.runtime.lock().map_err(|_| lock_err())?;
+                let mut name = plan.name.clone();
+                let mut counter = 2;
+                while guard.store.instances.iter().any(|i| i.name == name) {
+                    let suffix = format!(" ({counter})");
+                    let base: String = plan.name.chars().take(60 - suffix.chars().count()).collect();
+                    name = format!("{base}{suffix}");
+                    counter += 1;
+                }
+                let settings = guard.store.settings.clone();
+                Instance {
+                    id: Uuid::new_v4().to_string(),
+                    name,
+                    avatar: "default".into(),
+                    version_id: plan.mc_version.clone(),
+                    loader: plan.loader.clone(),
+                    loader_version: plan.loader_version.clone(),
+                    resolved_version_id: None,
+                    memory_mb: settings.default_memory_mb,
+                    created_at: Utc::now().to_rfc3339(),
+                    last_played: None,
+                    playtime_secs: 0,
+                    launch_count: 0,
+                    skin_id: None,
+                    optimize_jvm: settings.optimize_jvm,
+                    custom_jvm_args: Vec::new(),
+                    resolution: None,
+                    notes: if plan.author.is_empty() {
+                        "Импортировано из CurseForge (.zip)".into()
+                    } else {
+                        format!("Автор: {} · CurseForge (.zip)", plan.author)
+                    },
+                }
+            };
+            let store_snapshot = {
+                let guard = state.runtime.lock().map_err(|_| lock_err())?;
+                let mut next = guard.store.clone();
+                next.instances.push(instance.clone());
+                next.settings.active_instance = Some(instance.id.clone());
+                next
+            };
+            state.write_store(&store_snapshot)?;
+            {
+                let mut guard = state.runtime.lock().map_err(|_| lock_err())?;
+                guard.store = store_snapshot;
+            }
+            let cf_key = secrets::get_curseforge_api_key(&state.paths);
+            match cf_modpack::apply_cf_modpack(&state.paths, &instance, &plan, cf_key.as_deref(), &progress).await {
+                Ok(report) => Ok(ImportModpackAutoOutcome {
+                    kind: "curseforge".into(),
+                    bootstrap: state.bootstrap()?,
+                    cf_report: Some(report),
+                }),
+                Err(e) => {
+                    if let Ok(mut guard) = state.runtime.lock() {
+                        guard.store.instances.retain(|i| i.id != instance.id);
+                        if guard.store.settings.active_instance.as_deref() == Some(instance.id.as_str()) {
+                            guard.store.settings.active_instance = guard.store.instances.first().map(|i| i.id.clone());
+                        }
+                        let snap = guard.store.clone();
+                        drop(guard);
+                        let _ = state.write_store(&snap);
+                    }
+                    let _ = tokio::fs::remove_dir_all(state.paths.instance_dir(&instance.id)).await;
+                    Err(e)
+                }
+            }
+        }
+        .await;
+        return match result {
+            Ok(out) => Ok(Some(out)),
+            Err(e) => {
+                progress.fail("Импорт модпака CurseForge не удался", &e.to_string());
+                Err(e.to_string())
+            }
+        };
+    }
+
+    // Fallback: Modrinth .mrpack
+    let plan = modrinth::resolve_local_mrpack(&archive_path).map_err(|e| {
+        progress.fail("Импорт модпака не удался", &e.to_string());
+        e.to_string()
+    })?;
+    let instance = {
+        let guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let mut name = plan.name.clone();
+        let mut counter = 2;
+        while guard.store.instances.iter().any(|i| i.name == name) {
+            let suffix = format!(" ({counter})");
+            let base: String = plan.name.chars().take(60 - suffix.chars().count()).collect();
+            name = format!("{base}{suffix}");
+            counter += 1;
+        }
+        let settings = guard.store.settings.clone();
+        Instance {
+            id: Uuid::new_v4().to_string(),
+            name,
+            avatar: "default".into(),
+            version_id: plan.mc_version.clone(),
+            loader: plan.loader.clone(),
+            loader_version: plan.loader_version.clone(),
+            resolved_version_id: None,
+            memory_mb: settings.default_memory_mb,
+            created_at: Utc::now().to_rfc3339(),
+            last_played: None,
+            playtime_secs: 0,
+            launch_count: 0,
+            skin_id: None,
+            optimize_jvm: settings.optimize_jvm,
+            custom_jvm_args: Vec::new(),
+            resolution: None,
+            notes: if plan.summary.trim().is_empty() {
+                "Импортировано из файла .mrpack".to_string()
+            } else {
+                plan.summary.chars().take(600).collect()
+            },
+        }
+    };
+    let store_snapshot = {
+        let guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let mut next = guard.store.clone();
+        next.instances.push(instance.clone());
+        next.settings.active_instance = Some(instance.id.clone());
+        next
+    };
+    to_err(state.write_store(&store_snapshot))?;
+    {
+        let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        guard.store = store_snapshot;
+    }
+    if let Err(e) = modrinth::apply_modpack(&state.paths, &instance, &plan, &progress).await {
+        if let Ok(mut guard) = state.runtime.lock() {
+            guard.store.instances.retain(|i| i.id != instance.id);
+            if guard.store.settings.active_instance.as_deref() == Some(instance.id.as_str()) {
+                guard.store.settings.active_instance = guard.store.instances.first().map(|i| i.id.clone());
+            }
+            let snap = guard.store.clone();
+            drop(guard);
+            let _ = state.write_store(&snap);
+        }
+        let _ = tokio::fs::remove_dir_all(state.paths.instance_dir(&instance.id)).await;
+        progress.fail("Импорт .mrpack не удался", &e.to_string());
+        return Err(e.to_string());
+    }
+    Ok(Some(ImportModpackAutoOutcome {
+        kind: "mrpack".into(),
+        bootstrap: to_err(state.bootstrap())?,
+        cf_report: None,
+    }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareExportCodeOutcome {
+    code: String,
+    mod_count: usize,
+    modrinth_count: usize,
+    curseforge_count: usize,
+    unknown_count: usize,
+}
+
+#[tauri::command]
+async fn share_export_code(
+    state: State<'_, AppState>,
+    instance_id: String,
+    server_id: Option<String>,
+) -> Result<ShareExportCodeOutcome, String> {
+    let inst = state
+        .find_instance(&instance_id)
+        .ok_or_else(|| "Инстанс не найден".to_string())?;
+    let server = server_id
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .and_then(|sid| {
+            state
+                .settings_snapshot()
+                .servers
+                .into_iter()
+                .find(|s| s.id == sid)
+                .map(|s| ShareServer { name: s.name, address: s.address })
+        });
+    let pack = share_pack::build_share_pack(&state.paths, &inst, server)
+        .await
+        .map_err(|e| e.to_string())?;
+    let code = share_pack::encode_share_code(&pack).map_err(|e| e.to_string())?;
+    let mut mr = 0;
+    let mut cf = 0;
+    let mut unk = 0;
+    for m in &pack.mods {
+        match m.source.as_str() {
+            "modrinth" => mr += 1,
+            "curseforge" => cf += 1,
+            _ => unk += 1,
+        }
+    }
+    Ok(ShareExportCodeOutcome {
+        code,
+        mod_count: pack.mods.len(),
+        modrinth_count: mr,
+        curseforge_count: cf,
+        unknown_count: unk,
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareExportFileOutcome {
+    path: String,
+    size_bytes: u64,
+    mod_count: usize,
+    config_count: usize,
+}
+
+#[tauri::command]
+async fn share_export_file(
+    state: State<'_, AppState>,
+    instance_id: String,
+    server_id: Option<String>,
+    include_configs: bool,
+) -> Result<Option<ShareExportFileOutcome>, String> {
+    let inst = state
+        .find_instance(&instance_id)
+        .ok_or_else(|| "Инстанс не найден".to_string())?;
+    let safe_base: String = inst
+        .name
+        .chars()
+        .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c })
+        .collect::<String>()
+        .trim_matches(|c: char| c == ' ' || c == '.')
+        .to_string();
+    let default_name = format!(
+        "{}.hpack",
+        if safe_base.is_empty() { "helios-pack" } else { &safe_base }
+    );
+    let chosen = tokio::task::spawn_blocking(move || {
+        system::pick_save_file_dialog(
+            "Сохранить лёгкий файл сборки (.hpack)",
+            "Сборка Helios (*.hpack)|*.hpack",
+            "hpack",
+            &default_name,
+        )
+    })
+    .await
+    .map_err(|e| format!("Ошибка диалога: {e}"))?
+    .map_err(|e| e.to_string())?;
+    let Some(path_str) = chosen else {
+        return Ok(None);
+    };
+    let server = server_id
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .and_then(|sid| {
+            state
+                .settings_snapshot()
+                .servers
+                .into_iter()
+                .find(|s| s.id == sid)
+                .map(|s| ShareServer { name: s.name, address: s.address })
+        });
+    let pack = share_pack::build_share_pack(&state.paths, &inst, server)
+        .await
+        .map_err(|e| e.to_string())?;
+    let paths_c = state.paths.clone();
+    let inst_c = inst.clone();
+    let pack_c = pack.clone();
+    let path_c = std::path::PathBuf::from(&path_str);
+    let (size_bytes, config_count) = tokio::task::spawn_blocking(move || {
+        share_pack::write_share_file(&paths_c, &inst_c, &pack_c, include_configs, &path_c)
+    })
+    .await
+    .map_err(|e| format!("Ошибка записи файла: {e}"))?
+    .map_err(|e| e.to_string())?;
+    Ok(Some(ShareExportFileOutcome {
+        path: path_str,
+        size_bytes,
+        mod_count: pack.mods.len(),
+        config_count,
+    }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareFilePreviewOutcome {
+    path: String,
+    preview: SharePackPreview,
+}
+
+#[tauri::command]
+fn share_preview_code(code: String) -> Result<SharePackPreview, String> {
+    share_pack::preview_from_code(&code).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn share_preview_file() -> Result<Option<ShareFilePreviewOutcome>, String> {
+    let chosen = tokio::task::spawn_blocking(|| {
+        system::pick_open_file_dialog(
+            "Открыть файл сборки Helios (.hpack)",
+            "Сборка Helios (*.hpack;*.zip)|*.hpack;*.zip|Все файлы (*.*)|*.*",
+        )
+    })
+    .await
+    .map_err(|e| format!("Ошибка диалога: {e}"))?
+    .map_err(|e| e.to_string())?;
+    let Some(path_str) = chosen else {
+        return Ok(None);
+    };
+    let preview = share_pack::preview_from_file(std::path::Path::new(&path_str)).map_err(|e| e.to_string())?;
+    Ok(Some(ShareFilePreviewOutcome { path: path_str, preview }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareImportOutcome {
+    bootstrap: BootstrapData,
+    report: ShareImportReport,
+}
+
+#[tauri::command]
+async fn share_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    code: Option<String>,
+    file_path: Option<String>,
+    custom_name: Option<String>,
+    add_server: bool,
+    task_id: String,
+) -> Result<ShareImportOutcome, String> {
+    let (pack, source_file) = if let Some(fp) = file_path.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        let pb = std::path::PathBuf::from(fp);
+        let (p, _) = share_pack::read_share_file(&pb).map_err(|e| e.to_string())?;
+        (p, Some(pb))
+    } else if let Some(c) = code.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        (share_pack::decode_share_code(&c).map_err(|e| e.to_string())?, None)
+    } else {
+        return Err("Вставьте код сборки или выберите файл .hpack".into());
+    };
+
+    let raw_name = custom_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&pack.name);
+    let instance = {
+        let guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let mut name: String = raw_name.chars().take(60).collect();
+        let mut counter = 2;
+        while guard.store.instances.iter().any(|i| i.name == name) {
+            let suffix = format!(" ({counter})");
+            let base: String = raw_name.chars().take(60 - suffix.chars().count()).collect();
+            name = format!("{base}{suffix}");
+            counter += 1;
+        }
+        let settings = guard.store.settings.clone();
+        Instance {
+            id: Uuid::new_v4().to_string(),
+            name,
+            avatar: "default".into(),
+            version_id: pack.mc_version.clone(),
+            loader: pack.loader.clone(),
+            loader_version: pack.loader_version.clone(),
+            resolved_version_id: None,
+            memory_mb: settings.default_memory_mb,
+            created_at: Utc::now().to_rfc3339(),
+            last_played: None,
+            playtime_secs: 0,
+            launch_count: 0,
+            skin_id: None,
+            optimize_jvm: settings.optimize_jvm,
+            custom_jvm_args: Vec::new(),
+            resolution: None,
+            notes: if pack.notes.trim().is_empty() {
+                "Установлено по коду / файлу Helios".into()
+            } else {
+                pack.notes.clone()
+            },
+        }
+    };
+
+    let store_snapshot = {
+        let guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let mut next = guard.store.clone();
+        next.instances.push(instance.clone());
+        next.settings.active_instance = Some(instance.id.clone());
+        next
+    };
+    to_err(state.write_store(&store_snapshot))?;
+    {
+        let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        guard.store = store_snapshot;
+    }
+
+    let progress = progress_for(&app, &task_id);
+    let cf_key = secrets::get_curseforge_api_key(&state.paths);
+    let mut report = match share_pack::install_share_pack(
+        &state.paths,
+        &instance,
+        &pack,
+        source_file.as_deref(),
+        cf_key.as_deref(),
+        &progress,
+    )
+    .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            if let Ok(mut guard) = state.runtime.lock() {
+                guard.store.instances.retain(|i| i.id != instance.id);
+                if guard.store.settings.active_instance.as_deref() == Some(instance.id.as_str()) {
+                    guard.store.settings.active_instance = guard.store.instances.first().map(|i| i.id.clone());
+                }
+                let snap = guard.store.clone();
+                drop(guard);
+                let _ = state.write_store(&snap);
+            }
+            let _ = tokio::fs::remove_dir_all(state.paths.instance_dir(&instance.id)).await;
+            progress.fail("Установка сборки не удалась", &e.to_string());
+            return Err(e.to_string());
+        }
+    };
+
+    if add_server {
+        if let Some(srv) = &pack.server {
+            let pair = vec![(srv.name.clone(), srv.address.clone())];
+            let _ = servers_dat::merge_into_instance(&state.paths, &instance.id, &pair);
+            let updated_store = {
+                let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+                let exists = guard
+                    .store
+                    .settings
+                    .servers
+                    .iter()
+                    .any(|s| s.address.eq_ignore_ascii_case(&srv.address));
+                if !exists {
+                    guard.store.settings.servers.push(FavoriteServer {
+                        id: Uuid::new_v4().to_string(),
+                        name: srv.name.clone(),
+                        address: srv.address.clone(),
+                        instance_id: Some(instance.id.clone()),
+                        kind: "companion".into(),
+                        ..Default::default()
+                    });
+                    report.server_added = true;
+                }
+                guard.store.clone()
+            };
+            let _ = state.write_store(&updated_store);
+        }
+    }
+
+    Ok(ShareImportOutcome {
+        bootstrap: to_err(state.bootstrap())?,
+        report,
+    })
+}
+
 // ------------------------------ App entry ------------------------------
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -3453,6 +4272,14 @@ pub fn run() {
     let base = Paths::default_base();
     let state = AppState::load(base).expect("не удалось инициализировать хранилище Helios");
     crate::core::http::init_verified_cache(&state.paths.cache_dir());
+    let init_settings = state.settings_snapshot();
+    discord_rpc::configure(
+        init_settings.discord_rpc_enabled,
+        &init_settings.effective_discord_client_id(),
+    );
+    if init_settings.discord_rpc_enabled {
+        discord_rpc::set_in_launcher();
+    }
     tauri::Builder::default()
         .manage(state)
         .invoke_handler(tauri::generate_handler![
@@ -3551,6 +4378,17 @@ pub fn run() {
             preview_telemetry_sample,
             export_instance_mrpack,
             import_instance_mrpack,
+            import_modpack_auto,
+            discover_external_launchers,
+            scan_custom_launcher_folder,
+            import_offline_profile,
+            import_external_instance,
+            share_export_code,
+            share_export_file,
+            share_preview_code,
+            share_preview_file,
+            share_import,
+            discord_rpc_status,
             set_instance_skin
         ])
         .run(tauri::generate_context!())

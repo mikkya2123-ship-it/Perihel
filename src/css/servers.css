@@ -722,6 +722,13 @@
   overflow-y: auto;
 }
 
+.srv-picker.dp-enabled .style-picker-btn,
+.srv-picker.dp-enabled .style-picker-btn:hover,
+.srv-picker.dp-enabled.is-open .style-picker-btn,
+.srv-picker.dp-enabled .style-drawer-inner {
+  background: transparent;
+}
+
 .srv-picker.is-compact {
   width: auto;
   min-width: 230px;
