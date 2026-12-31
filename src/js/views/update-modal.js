@@ -3,15 +3,40 @@ import { t, tp, isEn } from '../i18n.js';
 import { esc, normalizeError, fmtDate, fmtBytes } from '../ui.js';
 import { openModal } from '../modals.js';
 
-export const APP_DISPLAY_VERSION = '1.0.7';
+export const APP_DISPLAY_VERSION = '1.0.7.addition';
 const DEFAULT_UPDATE_REPO = 'mikkya2123-ship-it/Helios-Releases';
 
 export const CHANGELOG = [
   {
-    version: '1.0.7',
+    version: '1.0.7.addition',
     get tag() {
-      return t('Текущая версия', 'Current version');
+      return t('Праздничное дополнение', 'Holiday addition');
     },
+    get title() {
+      return t('Полноэкранное новогоднее поздравление от Helios', 'Fullscreen New Year greeting from Helios');
+    },
+    sections: [
+      {
+        get heading() {
+          return t('Новый год 2027', 'New Year 2027');
+        },
+        get items() {
+          return [
+            t(
+              'При первом запуске в новогодние дни (20 декабря — 14 января) открывается полноэкранная открытка в стиле Helios с 3D-Дедом Морозом, живым снегопадом и плавной анимацией.',
+              'On first launch during the holidays (Dec 20 – Jan 14), a fullscreen Helios-style greeting card opens with a 3D Santa, drifting snowfall, and gentle breathing motion.'
+            ),
+            t(
+              'Поздравление можно закрыть кнопкой «В лаунчер», крестиком или Esc/Enter — и переоткрыть в любой момент кнопкой ниже.',
+              'Dismiss it with “Enter Helios”, the close button, or Esc/Enter — and replay it anytime using the button below.'
+            ),
+          ];
+        },
+      },
+    ],
+  },
+  {
+    version: '1.0.7',
     get title() {
       return t(
         'Импорт из других лаунчеров, CurseForge .zip, коды сборок, Discord RPC, автобэкапы и дизайн',
@@ -458,6 +483,7 @@ export function openChangelogModal(ctx) {
       <footer class="modal-foot changelog-foot">
         <span class="changelog-status muted" data-update-status>${t(`Источник: ${esc(activeRepo)}`, `Source: ${esc(activeRepo)}`)}</span>
         <div class="changelog-foot-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-open-ny-greeting>${icon('sparkles', 14)} ${t('Открытка 2027', '2027 card')}</button>
           <button type="button" class="btn btn-ghost btn-sm" data-check-updates>${icon('refresh', 14)} ${t('Проверить обновления', 'Check for updates')}</button>
           <button type="button" class="btn btn-primary btn-sm" data-close>${t('Готово', 'Done')}</button>
         </div>
@@ -591,6 +617,12 @@ export function openChangelogModal(ctx) {
       } finally {
         saveBtn.disabled = false;
       }
+      return;
+    }
+    const nyBtn = event.target.closest('[data-open-ny-greeting]');
+    if (nyBtn) {
+      modal.close();
+      ctx.openNewYearGreeting?.();
       return;
     }
     const checkBtn = event.target.closest('[data-check-updates]');

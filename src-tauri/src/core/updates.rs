@@ -79,14 +79,34 @@ pub fn effective_repo(configured_repo: &str) -> AppResult<(String, bool)> {
     Ok((DEFAULT_UPDATE_REPO.to_string(), true))
 }
 
-fn parse_version_tuple(raw: &str) -> Option<(u64, u64, u64)> {
+fn parse_version_tuple(raw: &str) -> Option<(u64, u64, u64, u64)> {
     let s = raw.trim().trim_start_matches(['v', 'V']);
-    let core = s.split(['-', '+']).next()?;
+    let mut main_and_meta = s.splitn(2, ['-', '+']);
+    let core = main_and_meta.next()?;
+    let suffix = main_and_meta.next().unwrap_or("").to_ascii_lowercase();
     let mut parts = core.split('.');
     let major = parts.next()?.parse::<u64>().ok()?;
     let minor = parts.next().unwrap_or("0").parse::<u64>().ok()?;
     let patch = parts.next().unwrap_or("0").parse::<u64>().ok()?;
-    Some((major, minor, patch))
+    let rev = match parts.next() {
+        Some(extra) => {
+            if let Ok(n) = extra.parse::<u64>() {
+                n
+            } else if extra.eq_ignore_ascii_case("addition") {
+                1
+            } else {
+                0
+            }
+        }
+        None => {
+            if suffix.starts_with("addition") {
+                1
+            } else {
+                0
+            }
+        }
+    };
+    Some((major, minor, patch, rev))
 }
 
 pub fn is_newer_version(current: &str, latest: &str) -> bool {
@@ -388,6 +408,11 @@ mod tests {
         assert!(is_newer_version("1.0.0", "1.0.1"));
         assert!(is_newer_version("1.0.0", "v1.1.0"));
         assert!(is_newer_version("1.0", "1.0.1"));
+        assert!(is_newer_version("1.0.7", "1.0.7.addition"));
+        assert!(is_newer_version("1.0.7", "v1.0.7.addition"));
+        assert!(is_newer_version("1.0.7.addition", "1.0.8"));
+        assert!(!is_newer_version("1.0.7.addition", "1.0.7.addition"));
+        assert!(!is_newer_version("1.0.7.addition", "1.0.7"));
         assert!(!is_newer_version("1.0.0", "1.0.0"));
         assert!(!is_newer_version("1.2.0", "1.1.9"));
     }

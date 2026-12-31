@@ -11,6 +11,7 @@ import { syncNewYearGarland } from './newyear-garland.js';
 import { syncBlackHoleMotion } from './black-hole-shader.js';
 import { syncAuroraMotion } from './aurora-shader.js';
 import { syncMcIslandMotion } from './mc-island-shader.js';
+import { maybeShowNewYearGreeting, openNewYearGreeting } from './newyear-greeting.js';
 import {
   createModalHtml,
   renderVersionModal,
@@ -1086,6 +1087,7 @@ const ctx = {
   openExternal,
   setAvailableUpdate,
   openChangelogModal: () => openChangelogModal(ctx),
+  openNewYearGreeting: () => openNewYearGreeting({ reduceMotion: Boolean(state.data?.settings?.reduceMotion) }),
   openCrashModal: (id, code) => openCrashModal(ctx, id, code),
   openExportMrpackModal,
   importInstanceMrpack,
@@ -1383,7 +1385,12 @@ async function boot() {
       }
     });
     document.body.classList.add('ready');
-    maybeShowTelemetryNotice();
+    const showedGreeting = maybeShowNewYearGreeting({
+      isMock,
+      reduceMotion: Boolean(data?.settings?.reduceMotion),
+      onClose: () => maybeShowTelemetryNotice(),
+    });
+    if (!showedGreeting) maybeShowTelemetryNotice();
     void checkUpdatesSilently();
   } catch (error) {
     console.error(error);

@@ -394,7 +394,7 @@ export function createSettingsView(ctx) {
             <h3>${t('Обновления Helios', 'Helios updates')}</h3>
             <label class="field-label" for="set-update-repo" style="margin-top:6px">${t('GitHub-репозиторий релизов', 'GitHub releases repository')}</label>
             <input class="input" id="set-update-repo" autocomplete="off" spellcheck="false" placeholder="mikkya2123-ship-it/Helios-Releases" value="${esc(initial.updateRepo)}">
-            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.7')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.7')}” button in the titlebar.`)}</p>
+            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.7.addition')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.7.addition')}” button in the titlebar.`)}</p>
             <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" data-open-updater>${icon('refresh', 14)} ${t('Проверить сейчас', 'Check now')}</button>
           </div>
           <div class="storage-card">
@@ -427,7 +427,7 @@ export function createSettingsView(ctx) {
           </div>
           <div class="storage-card">
             <h3>${t('О приложении', 'About')}</h3>
-            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.7')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
+            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.7.addition')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
             <p class="about-line">${t('Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge или NeoForge. Minecraft является товарным знаком Mojang Synergies AB.', 'Unofficial launcher. Not affiliated with Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge, or NeoForge. Minecraft is a trademark of Mojang Synergies AB.')}</p>
             <p class="about-line">${t('Приватность: токены Microsoft живут в памяти до закрытия окна, настройки и инстансы хранятся локально. Отправка обезличенных отчётов об ошибках отключается переключателем выше.', 'Privacy: Microsoft tokens live in memory until the window closes; settings and instances are stored locally. Anonymized error reports can be disabled using the toggle above.')}</p>
           </div>
