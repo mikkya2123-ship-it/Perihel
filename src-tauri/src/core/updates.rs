@@ -11,7 +11,8 @@ use std::path::PathBuf;
 use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
-pub const DEFAULT_UPDATE_REPO: &str = "mikkya2123-ship-it/Helios-Releases";
+pub const DEFAULT_UPDATE_REPO: &str = "mikkya2123-ship-it/Perihel-Releases";
+const LEGACY_DEFAULT_UPDATE_REPO: &str = "mikkya2123-ship-it/Helios-Releases";
 const MAX_RELEASE_JSON_BYTES: usize = 2 * 1024 * 1024;
 const MAX_INSTALLER_BYTES: u64 = 250 * 1024 * 1024;
 
@@ -46,7 +47,7 @@ pub fn validate_repo(raw: &str) -> AppResult<String> {
     }
     let Some((owner, name)) = trimmed.split_once('/') else {
         return Err(AppError::msg(
-            "Укажите репозиторий в формате owner/repo (например, mikkya2123-ship-it/Helios-Releases)",
+            "Укажите репозиторий в формате owner/repo (например, mikkya2123-ship-it/Perihel-Releases)",
         ));
     };
     let ok_seg = |s: &str| {
@@ -66,12 +67,18 @@ pub fn validate_repo(raw: &str) -> AppResult<String> {
 pub fn effective_repo(configured_repo: &str) -> AppResult<(String, bool)> {
     if !configured_repo.trim().is_empty() {
         let cleaned = validate_repo(configured_repo)?;
+        if cleaned.eq_ignore_ascii_case(LEGACY_DEFAULT_UPDATE_REPO) {
+            return Ok((DEFAULT_UPDATE_REPO.to_string(), true));
+        }
         if !cleaned.is_empty() {
             return Ok((cleaned, false));
         }
     }
     if let Ok(env_repo) = std::env::var("PERIHEL_UPDATE_REPO").or_else(|_| std::env::var("HELIOS_UPDATE_REPO")) {
         let cleaned = validate_repo(&env_repo)?;
+        if cleaned.eq_ignore_ascii_case(LEGACY_DEFAULT_UPDATE_REPO) {
+            return Ok((DEFAULT_UPDATE_REPO.to_string(), true));
+        }
         if !cleaned.is_empty() {
             return Ok((cleaned, false));
         }
@@ -145,6 +152,16 @@ fn parse_sha256_digest(raw: Option<&str>) -> Option<String> {
     }
 }
 
+fn repo_from_releases_path(path: &str) -> Option<String> {
+    let before = path.split_once("/releases/")?.0.trim_start_matches('/');
+    let cleaned = validate_repo(before).ok()?;
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
 fn parse_expanded_assets_html(
     html: &str,
     repo: &str,
@@ -206,6 +223,7 @@ async fn check_via_github_web(repo: &str, is_default_repo: bool) -> AppResult<Up
         )));
     }
     let final_path = resp.url().path().to_string();
+    let resolved_repo = repo_from_releases_path(&final_path).unwrap_or_else(|| repo.to_string());
     let tag = final_path
         .split_once("/releases/tag/")
         .map(|(_, t)| t.trim_matches('/').to_string())
@@ -214,15 +232,17 @@ async fn check_via_github_web(repo: &str, is_default_repo: bool) -> AppResult<Up
 
     let latest_clean = tag.trim_start_matches(['v', 'V']).to_string();
     let has_update = !latest_clean.is_empty() && is_newer_version(LAUNCHER_VERSION, &latest_clean);
-    let html_url = Some(format!("https://github.com/{repo}/releases/tag/{tag}"));
+    let html_url = Some(format!("https://github.com/{resolved_repo}/releases/tag/{tag}"));
 
     let (mut asset_url, mut asset_name, mut asset_sha256) = (None, None, None);
-    let assets_url = format!("https://github.com/{repo}/releases/expanded_assets/{tag}");
+    let assets_url = format!("https://github.com/{resolved_repo}/releases/expanded_assets/{tag}");
     if let Ok(ar) = client().get(&assets_url).send().await {
         if ar.status().is_success() {
+            let asset_repo = repo_from_releases_path(ar.url().path())
+                .unwrap_or_else(|| resolved_repo.clone());
             if let Ok(body) = read_response_bytes_limited(ar, MAX_RELEASE_JSON_BYTES).await {
                 if let Ok(html) = std::str::from_utf8(&body) {
-                    (asset_url, asset_name, asset_sha256) = parse_expanded_assets_html(html, repo, &tag);
+                    (asset_url, asset_name, asset_sha256) = parse_expanded_assets_html(html, &asset_repo, &tag);
                 }
             }
         }
@@ -231,7 +251,7 @@ async fn check_via_github_web(repo: &str, is_default_repo: bool) -> AppResult<Up
     Ok(UpdateCheckResult {
         configured: true,
         is_default_repo,
-        repo: repo.to_string(),
+        repo: resolved_repo,
         current_version: LAUNCHER_VERSION.to_string(),
         latest_version: if latest_clean.is_empty() {
             None
@@ -493,8 +513,8 @@ mod tests {
         assert_eq!(validate_repo("").unwrap(), "");
         assert_eq!(validate_repo("owner/helios").unwrap(), "owner/helios");
         assert_eq!(
-            validate_repo("https://github.com/mikkya2123-ship-it/Helios-Releases.git").unwrap(),
-            "mikkya2123-ship-it/Helios-Releases"
+            validate_repo("https://github.com/mikkya2123-ship-it/Perihel-Releases.git").unwrap(),
+            "mikkya2123-ship-it/Perihel-Releases"
         );
         assert!(validate_repo("onlyowner").is_err());
         assert!(validate_repo("../evil").is_err());
@@ -507,9 +527,26 @@ mod tests {
         assert_eq!(repo, DEFAULT_UPDATE_REPO);
         assert!(is_def);
 
+        let (migrated, is_def_legacy) = effective_repo("mikkya2123-ship-it/Helios-Releases").unwrap();
+        assert_eq!(migrated, DEFAULT_UPDATE_REPO);
+        assert!(is_def_legacy);
+
         let (custom, is_def2) = effective_repo("someone/fork").unwrap();
         assert_eq!(custom, "someone/fork");
         assert!(!is_def2);
+    }
+
+    #[test]
+    fn extracts_repo_from_redirected_releases_path() {
+        assert_eq!(
+            repo_from_releases_path("/mikkya2123-ship-it/Perihel-Releases/releases/tag/v1.0.9"),
+            Some("mikkya2123-ship-it/Perihel-Releases".to_string())
+        );
+        assert_eq!(
+            repo_from_releases_path("/mikkya2123-ship-it/Perihel-Releases/releases/expanded_assets/v1.0.9"),
+            Some("mikkya2123-ship-it/Perihel-Releases".to_string())
+        );
+        assert_eq!(repo_from_releases_path("/not-a-release-page"), None);
     }
 
     #[test]
@@ -539,13 +576,13 @@ mod tests {
 
     #[test]
     fn parses_expanded_assets_fallback_html() {
-        let sample = r#"<ul><li class="Box-row"><a href="/mikkya2123-ship-it/Helios-Releases/releases/download/v1.0.7.addition/Helios_1.0.7.addition_x64-setup.exe" rel="nofollow">setup</a><span>sha256:7ecbfb4cb36b8d2947ad4937a1014939e7213ad6464e162f5d16130108c5eb39</span></li></ul>"#;
-        let (url, name, sha) = parse_expanded_assets_html(sample, "mikkya2123-ship-it/Helios-Releases", "v1.0.7.addition");
+        let sample = r#"<ul><li class="Box-row"><a href="/mikkya2123-ship-it/Perihel-Releases/releases/download/v1.0.9/Perihel_1.0.9_x64-setup.exe" rel="nofollow">setup</a><span>sha256:7ecbfb4cb36b8d2947ad4937a1014939e7213ad6464e162f5d16130108c5eb39</span></li></ul>"#;
+        let (url, name, sha) = parse_expanded_assets_html(sample, "mikkya2123-ship-it/Perihel-Releases", "v1.0.9");
         assert_eq!(
             url.as_deref(),
-            Some("https://github.com/mikkya2123-ship-it/Helios-Releases/releases/download/v1.0.7.addition/Helios_1.0.7.addition_x64-setup.exe")
+            Some("https://github.com/mikkya2123-ship-it/Perihel-Releases/releases/download/v1.0.9/Perihel_1.0.9_x64-setup.exe")
         );
-        assert_eq!(name.as_deref(), Some("Helios_1.0.7.addition_x64-setup.exe"));
+        assert_eq!(name.as_deref(), Some("Perihel_1.0.9_x64-setup.exe"));
         assert_eq!(
             sha.as_deref(),
             Some("7ecbfb4cb36b8d2947ad4937a1014939e7213ad6464e162f5d16130108c5eb39")

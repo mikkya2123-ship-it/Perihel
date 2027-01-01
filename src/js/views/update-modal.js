@@ -3,10 +3,41 @@ import { t, tp, isEn } from '../i18n.js';
 import { esc, normalizeError, fmtDate, fmtBytes } from '../ui.js';
 import { openModal } from '../modals.js';
 
-export const APP_DISPLAY_VERSION = '1.0.8';
-const DEFAULT_UPDATE_REPO = 'mikkya2123-ship-it/Helios-Releases';
+export const APP_DISPLAY_VERSION = '1.0.9';
+const DEFAULT_UPDATE_REPO = 'mikkya2123-ship-it/Perihel-Releases';
 
 export const CHANGELOG = [
+  {
+    version: '1.0.9',
+    get tag() {
+      return t('Релизы Perihel', 'Perihel Releases');
+    },
+    get title() {
+      return t(
+        'Переезд обновлений на Perihel-Releases и поддержка редиректов',
+        'Moved updates to Perihel-Releases with redirect support'
+      );
+    },
+    sections: [
+      {
+        get heading() {
+          return t('Обновления', 'Updates');
+        },
+        get items() {
+          return [
+            t(
+              'Источник обновлений по умолчанию переведён на mikkya2123-ship-it/Perihel-Releases. Если у вас был вручную сохранён старый Helios-Releases, он автоматически переключится на новый.',
+              'Default update repository moved to mikkya2123-ship-it/Perihel-Releases. Legacy Helios-Releases entries upgrade automatically.'
+            ),
+            t(
+              'Резервная проверка при HTTP 403 / 429 теперь берёт имя репозитория из реального URL после редиректа GitHub, поэтому переименования больше не ломают загрузку установщика.',
+              'The HTTP 403 / 429 web fallback now resolves the repository name from the final redirected GitHub URL so renames never break installer detection.'
+            ),
+          ];
+        },
+      },
+    ],
+  },
   {
     version: '1.0.8',
     get tag() {
@@ -685,7 +716,7 @@ export function openChangelogModal(ctx) {
         const saved = data.settings.updateRepo;
         repoInput.value = saved;
         statusEl.textContent = t(`Источник: ${saved || DEFAULT_UPDATE_REPO}`, `Source: ${saved || DEFAULT_UPDATE_REPO}`);
-        ctx.toast(saved ? t('Источник обновлений сохранён.', 'Update source saved.') : t('Восстановлен официальный Helios-Releases.', 'Restored official Helios-Releases.'), 'success', 2600);
+        ctx.toast(saved ? t('Источник обновлений сохранён.', 'Update source saved.') : t('Восстановлен официальный Perihel-Releases.', 'Restored official Perihel-Releases.'), 'success', 2600);
       } catch (error) {
         ctx.toast(normalizeError(error), 'error');
       } finally {
@@ -715,6 +746,6 @@ export function openChangelogModal(ctx) {
     }
   });
 
-  // Automatically check Helios-Releases when opening the version window.
+  // Automatically check Perihel-Releases when opening the version window.
   if (checkBtnEl) void runCheck(checkBtnEl, true);
 }

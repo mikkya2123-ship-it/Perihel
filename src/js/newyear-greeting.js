@@ -147,7 +147,7 @@ export function openNewYearGreeting({ onClose, reduceMotion = false } = {}) {
     <button type="button" class="nyg-close" data-nyg-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 18)}</button>
     <div class="nyg-bar">
       <div class="nyg-copy">
-        <span class="nyg-kicker"><span class="nyg-kicker-dot" aria-hidden="true"></span>Perihel 1.0.8</span>
+        <span class="nyg-kicker"><span class="nyg-kicker-dot" aria-hidden="true"></span>Perihel 1.0.9</span>
         <p class="nyg-sub">${copy.sub}</p>
       </div>
       <button type="button" class="nyg-enter" data-nyg-close>${copy.cta} ${icon('arrowRight', 15)}</button>
