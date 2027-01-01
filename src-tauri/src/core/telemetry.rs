@@ -244,7 +244,7 @@ pub fn sample_report(inst: Option<&Instance>) -> TelemetryReport {
         summary: Some("пример очищенного отчёта".into()),
         missing_mods: vec!["carry-on".into()],
         log_tail: Some(scrub_text(
-            r"Setting user: ExamplePlayer\nPath: C:\Users\ExampleUser\AppData\Roaming\Helios\instances\12345678-1234-1234-1234-1234567890ab\nServer: example.aternos.me:25565 (192.168.1.10)\nError: Missing mod carryon",
+            "Setting user: ExamplePlayer\nPath: C:\\Users\\ExampleUser\\AppData\\Roaming\\Perihel\\instances\\12345678-1234-1234-1234-1234567890ab\nServer: example.aternos.me:25565 (192.168.1.10)\nError: Missing mod carryon",
             Some("ExamplePlayer"),
         )),
     }

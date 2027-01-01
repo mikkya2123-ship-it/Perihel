@@ -195,7 +195,7 @@ pub fn client() -> &'static reqwest::Client {
         });
         reqwest::Client::builder()
             .user_agent(format!(
-                "PerihelLauncher/{LAUNCHER_VERSION} (https://github.com/mikkya2123-ship-it/Helios; desktop)"
+                "PerihelLauncher/{LAUNCHER_VERSION} (https://github.com/mikkya2123-ship-it/Perihel; desktop)"
             ))
             .redirect(redirect)
             .connect_timeout(Duration::from_secs(10))
