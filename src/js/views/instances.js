@@ -20,19 +20,29 @@ import {
   openScreenshotLightbox,
   copySeedText,
 } from './instance-extras.js';
+import {
+  renderOptimizerTab,
+  loadOptimizerState,
+  refreshOptimizerPreview,
+  applyOptimizer,
+  rollbackOptimizer,
+  copyOptimizerFlags,
+  optimizationBadgeText,
+} from './optimizer-tab.js';
 
 export function createInstancesView(ctx) {
   let rootEl = null;
   const art = (inst, size) => instanceArt(inst.avatar, size);
   let worldsCache = new Map();
   let shotsCache = new Map();
+  let optCache = new Map();
   let modsLoading = new Set();
   let modQuery = '';
   let modTypeFilter = 'all';
 
   function activeTab() {
     const t = ctx.state.instanceTab;
-    return t === 'mods' || t === 'worlds' || t === 'screenshots' ? t : 'overview';
+    return t === 'mods' || t === 'worlds' || t === 'screenshots' || t === 'optimizer' ? t : 'overview';
   }
 
   function statsStripHtml(instances) {
@@ -60,7 +70,7 @@ export function createInstancesView(ctx) {
       <header class="view-head reveal" style="--i:0">
         <div>
           <h1>${t('Инстансы', 'Instances')}</h1>
-          <p>${t('Каждая сборка хранит свои моды, миры, ресурспаки и настройки отдельно. Общие библиотеки, ресурсы и Java кэшируются один раз на весь Helios.', 'Each instance keeps its own mods, worlds, resource packs, and settings. Shared libraries, assets, and Java are cached once across Helios.')}</p>
+          <p>${t('Каждая сборка хранит свои моды, миры, ресурспаки и настройки отдельно. Общие библиотеки, ресурсы и Java кэшируются один раз на весь Perihel.', 'Each instance keeps its own mods, worlds, resource packs, and settings. Shared libraries, assets, and Java are cached once across Perihel.')}</p>
         </div>
         <div class="view-head-actions">
           <button type="button" class="btn btn-ghost" data-open-import-hub>${icon('archive', 16)} ${t('Импорт / Код', 'Import / Code')}</button>
@@ -78,7 +88,7 @@ export function createInstancesView(ctx) {
             </div>`
           : `<div class="empty-state reveal" style="--i:1">
               <h2>${t('Пока ни одного инстанса', 'No instances yet')}</h2>
-              <p>${t('Создайте первый: выберите версию Minecraft и загрузчик. Helios сам скачает официальные файлы при первом запуске.', 'Create your first one: pick a Minecraft version and loader. Helios will download the official files on first launch.')}</p>
+              <p>${t('Создайте первый: выберите версию Minecraft и загрузчик. Perihel сам скачает официальные файлы при первом запуске.', 'Create your first one: pick a Minecraft version and loader. Perihel will download the official files on first launch.')}</p>
               <div class="empty-actions">
                 <button type="button" class="btn btn-primary" data-new-instance>${icon('plus', 16)} ${t('Создать инстанс', 'Create instance')}</button>
                 <button type="button" class="btn btn-ghost" data-go-versions>${icon('stack', 16)} ${t('Посмотреть все версии', 'Browse all versions')}</button>
@@ -112,7 +122,10 @@ export function createInstancesView(ctx) {
           <div class="instance-badges" style="margin-bottom:0">
             <span class="badge badge-line">${icon('stack', 14)} Minecraft ${esc(inst.versionId)}</span>
             <span class="badge">${loaderGlyph(inst.loader, 14)} ${esc(loaderLabel(inst.loader))}${inst.loaderVersion ? ` ${esc(inst.loaderVersion)}` : ''}</span>
-            ${inst.optimizeJvm ? `<span class="badge">${icon('cpu', 14)} ${t('JVM-оптимизация', 'JVM tuning')}</span>` : ''}
+            ${(() => {
+              const b = optimizationBadgeText(inst);
+              return b ? `<button type="button" class="badge badge-opt-link" data-jump-optimizer="${esc(inst.id)}">${icon('zap', 13)} ${esc(b)}</button>` : '';
+            })()}
             ${live ? `<span class="badge badge-ok">${icon('play', 11)} ${t('запущен', 'running')}</span>` : ''}
           </div>
         </div>
@@ -129,12 +142,15 @@ export function createInstancesView(ctx) {
       </div>
       <div class="detail-tabs subtabs" role="tablist" aria-label="${t('Разделы инстанса', 'Instance sections')}">
         <button type="button" class="subtab${activeTab() === 'overview' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'overview'}" data-inst-tab="overview">${t('Обзор', 'Overview')}</button>
+        <button type="button" class="subtab${activeTab() === 'optimizer' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'optimizer'}" data-inst-tab="optimizer">${icon('zap', 13)} ${t('Оптимизация', 'Optimizer')}</button>
         <button type="button" class="subtab${activeTab() === 'mods' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'mods'}" data-inst-tab="mods">${t('Моды', 'Mods')}${Array.isArray(mods) && mods.length ? ` <span class="count">${mods.length}</span>` : ''}</button>
         <button type="button" class="subtab${activeTab() === 'worlds' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'worlds'}" data-inst-tab="worlds">${t('Миры и копии', 'Worlds & backups')}</button>
         <button type="button" class="subtab${activeTab() === 'screenshots' ? ' active' : ''}" role="tab" aria-selected="${activeTab() === 'screenshots'}" data-inst-tab="screenshots">${t('Скриншоты', 'Screenshots')}</button>
       </div>
       ${
-        activeTab() === 'mods'
+        activeTab() === 'optimizer'
+          ? `<div id="inst-tab-body">${renderOptimizerTab(inst, optCache.get(inst.id), live)}</div>`
+          : activeTab() === 'mods'
           ? `<div id="inst-tab-body">${renderInstanceModsTab(inst, { loading: modsLoading.has(inst.id) && !Array.isArray(mods), items: mods || [] }, modQuery, modTypeFilter)}</div>`
           : activeTab() === 'worlds'
             ? `<div id="inst-tab-body">${renderWorldsTab(inst, worldsCache.get(inst.id) || { loading: true, worlds: [], backups: [] })}</div>`
@@ -157,7 +173,7 @@ export function createInstancesView(ctx) {
           <div class="fact-sub">${inst.resolution ? `${inst.resolution.width}×${inst.resolution.height}` : t('Полный экран', 'Fullscreen')}</div>
         </div>
       </div>
-      <p class="detail-desc">${esc(inst.notes?.trim() || t('Отдельная сборка со своими модами, мирами и настройками. Файлы игры лежат в общей библиотеке Helios и не дублируются между инстансами.', 'Isolated instance with its own mods, worlds, and settings. Game files live in the shared Helios library without duplication.'))}</p>
+      <p class="detail-desc">${esc(inst.notes?.trim() || t('Отдельная сборка со своими модами, мирами и настройками. Файлы игры лежат в общей библиотеке Perihel и не дублируются между инстансами.', 'Isolated instance with its own mods, worlds, and settings. Game files live in the shared Perihel library without duplication.'))}</p>
       <div class="detail-manage">
         ${inst.id !== ctx.data.settings.activeInstance ? `<button type="button" class="btn btn-quiet btn-sm" data-set-active="${esc(inst.id)}">${icon('check', 14)} ${t('Сделать активным', 'Set active')}</button>` : ''}
         <button type="button" class="btn btn-quiet btn-sm" data-folder="${esc(inst.id)}">${icon('folder', 14)} ${t('Папка сборки', 'Open folder')}</button>
@@ -269,6 +285,19 @@ export function createInstancesView(ctx) {
     rootEl = root;
     let editReturnHash = false;
 
+    root.addEventListener('change', (event) => {
+      const tgl = event.target.closest('[data-opt-toggle]');
+      if (!tgl) return;
+      const sel = selected();
+      if (!sel) return;
+      const st = optCache.get(sel.id);
+      if (!st?.draft) return;
+      st.draft[tgl.dataset.optToggle] = Boolean(tgl.checked);
+      void refreshOptimizerPreview(ctx, sel.id, optCache, () => {
+        if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+      });
+    });
+
     root.addEventListener('input', (event) => {
       if (event.target.matches('[data-inst-mods-search]')) {
         modQuery = event.target.value;
@@ -301,6 +330,11 @@ export function createInstancesView(ctx) {
         const sel = selected();
         if (sel) {
           void loadInstMods(sel.id, false);
+          if (activeTab() === 'optimizer') {
+            void loadOptimizerState(ctx, sel.id, optCache, () => {
+              if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+            });
+          }
           if (activeTab() === 'worlds') void loadWorlds(sel.id, false);
           if (activeTab() === 'screenshots') void loadShots(sel.id, false);
         }
@@ -308,9 +342,64 @@ export function createInstancesView(ctx) {
       }
       const sel = selected();
       if (!sel) return;
+      if (btn.matches('[data-jump-optimizer]')) {
+        ctx.state.instanceTab = 'optimizer';
+        updateDetail(root);
+        void loadOptimizerState(ctx, sel.id, optCache, () => {
+          if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+        });
+        return;
+      }
+      if (btn.matches('[data-opt-refresh]')) {
+        void loadOptimizerState(ctx, sel.id, optCache, () => {
+          if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+        });
+        return;
+      }
+      if (btn.matches('[data-opt-level]') || btn.matches('[data-opt-pick-rec]')) {
+        const st = optCache.get(sel.id);
+        if (!st?.draft) return;
+        st.draft.level = btn.dataset.optLevel || btn.dataset.optPickRec;
+        void refreshOptimizerPreview(ctx, sel.id, optCache, () => {
+          if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+        });
+        return;
+      }
+      if (btn.matches('[data-opt-gc]')) {
+        const st = optCache.get(sel.id);
+        if (!st?.draft) return;
+        st.draft.gcMode = btn.dataset.optGc;
+        void refreshOptimizerPreview(ctx, sel.id, optCache, () => {
+          if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+        });
+        return;
+      }
+      if (btn.matches('[data-opt-toggle-flags]')) {
+        const st = optCache.get(sel.id);
+        if (!st) return;
+        st.showFlags = !st.showFlags;
+        updateDetail(root);
+        return;
+      }
+      if (btn.matches('[data-opt-copy-flags]')) return void copyOptimizerFlags(ctx, sel.id, optCache);
+      if (btn.matches('[data-opt-apply]')) {
+        return void applyOptimizer(ctx, sel.id, optCache, () => {
+          if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+        });
+      }
+      if (btn.matches('[data-opt-rollback]')) {
+        return void rollbackOptimizer(ctx, sel.id, optCache, () => {
+          if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+        });
+      }
       if (btn.matches('[data-inst-tab]')) {
         ctx.state.instanceTab = btn.dataset.instTab;
         updateDetail(root);
+        if (activeTab() === 'optimizer') {
+          void loadOptimizerState(ctx, sel.id, optCache, () => {
+            if (rootEl?.isConnected && selected()?.id === sel.id && activeTab() === 'optimizer') updateDetail(rootEl);
+          });
+        }
         if (activeTab() === 'mods') void loadInstMods(sel.id, false);
         if (activeTab() === 'worlds') void loadWorlds(sel.id, false);
         if (activeTab() === 'screenshots') void loadShots(sel.id, false);
@@ -511,7 +600,7 @@ export function createInstancesView(ctx) {
           html: `<header class="modal-head"><div><h2 id="modal-title" class="modal-title">${t(`Удалить «${esc(sel.name)}»?`, `Delete "${esc(sel.name)}"?`)}</h2></div><button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button></header>
             <div class="modal-body">
               <label class="checkbox-row"><input type="checkbox" id="del-files-checked" checked> ${t(`Удалить и папку с мирами, модами и настройками (${esc(sel.id.slice(0, 8))}…)`, `Also delete folder with worlds, mods, and settings (${esc(sel.id.slice(0, 8))}…)`)}</label>
-              <p class="confirm-text">${t('Без галочки инстанс исчезнет из Helios, а его файлы останутся на диске. Отменить удаление нельзя.', 'If unchecked, the instance is removed from Helios while its files stay on disk. This cannot be undone.')}</p>
+              <p class="confirm-text">${t('Без галочки инстанс исчезнет из Perihel, а его файлы останутся на диске. Отменить удаление нельзя.', 'If unchecked, the instance is removed from Perihel while its files stay on disk. This cannot be undone.')}</p>
             </div>
             <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-close>${t('Отмена', 'Cancel')}</button><button type="button" class="btn btn-danger" data-confirm-delete>${icon('trash', 15)} ${t('Удалить инстанс', 'Delete instance')}</button></footer>`,
         });
@@ -520,7 +609,7 @@ export function createInstancesView(ctx) {
           void (async () => {
             const ok = await ctx.confirmDialog({
               title: t(`Удалить «${sel.name}»?`, `Delete "${sel.name}"?`),
-              message: t('Инстанс исчезнет из Helios. Файлы на диске останутся.', 'The instance will be removed from Helios. Its files will stay on disk.'),
+              message: t('Инстанс исчезнет из Perihel. Файлы на диске останутся.', 'The instance will be removed from Perihel. Its files will stay on disk.'),
               confirmText: t('Удалить', 'Delete'),
               danger: true,
             });
@@ -548,7 +637,7 @@ export function createInstancesView(ctx) {
             ctx.state.selectedInstanceId = data.settings.activeInstance;
             modal.close();
             ctx.rerender({ keepScroll: true });
-            ctx.toast(deleteFiles ? t(`Инстанс «${sel.name}» и его файлы удалены.`, `Instance "${sel.name}" and its files were deleted.`) : t(`Инстанс «${sel.name}» убран из Helios.`, `Instance "${sel.name}" was removed from Helios.`), 'success');
+            ctx.toast(deleteFiles ? t(`Инстанс «${sel.name}» и его файлы удалены.`, `Instance "${sel.name}" and its files were deleted.`) : t(`Инстанс «${sel.name}» убран из Perihel.`, `Instance "${sel.name}" was removed from Perihel.`), 'success');
           } catch (error) {
             confirmBtn.disabled = false;
             confirmBtn.innerHTML = `${icon('trash', 15)} ${t('Удалить инстанс', 'Delete instance')}`;
@@ -560,6 +649,11 @@ export function createInstancesView(ctx) {
     void editReturnHash;
     if (selected()) {
       const selId = selected().id;
+      if (activeTab() === 'optimizer') {
+        void loadOptimizerState(ctx, selId, optCache, () => {
+          if (rootEl?.isConnected && selected()?.id === selId && activeTab() === 'optimizer') updateDetail(rootEl);
+        });
+      }
       if (activeTab() === 'worlds') void loadWorlds(selId, false);
       if (activeTab() === 'screenshots') void loadShots(selId, false);
       if (activeTab() === 'mods') {

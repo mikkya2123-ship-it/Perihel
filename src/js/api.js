@@ -8,7 +8,7 @@ export const isMock = Boolean(mock);
 export async function invoke(command, args = {}) {
   if (mock) return mock.invoke(command, args);
   if (!tauri?.core?.invoke) {
-    throw new Error(t('Мост Tauri недоступен. Запустите приложение Helios, а не страницу напрямую.', 'Tauri bridge is unavailable. Launch the Helios app instead of opening the page directly.'));
+    throw new Error(t('Мост Tauri недоступен. Запустите приложение Perihel, а не страницу напрямую.', 'Tauri bridge is unavailable. Launch the Perihel app instead of opening the page directly.'));
   }
   return tauri.core.invoke(command, args);
 }

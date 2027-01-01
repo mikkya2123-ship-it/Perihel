@@ -445,7 +445,7 @@ export function createServersView(ctx) {
            ${aternosPasteHtml}
            ${kickProgressHtml}
            ${kickActionParts.length ? `<div class="srv-quick-links">${kickActionParts.join('')}</div>` : ''}`
-        : `<p>${t('Если сервер не пускает из-за нехватки модов, динамического адреса Aternos или ошибки входа, Helios сам разберёт лог и предложит решение в один клик.', 'If the server rejects you due to missing mods, a dynamic Aternos address, or a login error, Helios can inspect the log and offer a one-click fix.')}</p>`}
+        : `<p>${t('Если сервер не пускает из-за нехватки модов, динамического адреса Aternos или ошибки входа, Perihel сам разберёт лог и предложит решение в один клик.', 'If the server rejects you due to missing mods, a dynamic Aternos address, or a login error, Perihel can inspect the log and offer a one-click fix.')}</p>`}
       <div class="srv-quick-links">
         <button type="button" class="btn btn-ghost btn-sm" data-analyze-kick ${!inst || kickBusy ? 'disabled' : ''}>${kickBusy ? icon('refresh', 13, 'spin') : icon('zap', 13)} ${kick ? t('Проверить снова', 'Check again') : t('Проверить последний лог', 'Check latest log')}</button>
         ${cleanupHintHtml}
@@ -600,7 +600,7 @@ export function createServersView(ctx) {
           <h3>${kind === 'companion' ? t('Импортируйте список модов сервера', 'Import the server mod list') : t('Сверка ещё не запускалась', 'Not synced yet')}</h3>
           <p>${kind === 'companion'
             ? t('Нажмите «Импорт .mrpack / JSON» и выберите файл сборки или <code>helios-server.json</code>, чтобы увидеть, чего не хватает на вашем ПК и на сервере. Клиентские моды вроде Sodium, Iris и Mod Menu отфильтруются автоматически.', 'Click “Import .mrpack / JSON” and pick a modpack file or <code>helios-server.json</code> to see what is missing locally and on the server. Client-only mods like Sodium, Iris, and Mod Menu are filtered out automatically.')
-            : t('Нажмите «Сверить с сервером» — Helios прочитает список <code>.jar</code> на сервере, отсеет клиентские моды и покажет, что скачать на ПК или загрузить на сервер.', 'Click “Compare with server” — Helios will read the <code>.jar</code> files on the server, skip client-only mods, and show what to download locally or upload.')}</p>
+            : t('Нажмите «Сверить с сервером» — Perihel прочитает список <code>.jar</code> на сервере, отсеет клиентские моды и покажет, что скачать на ПК или загрузить на сервер.', 'Click “Compare with server” — Perihel will read the <code>.jar</code> files on the server, skip client-only mods, and show what to download locally or upload.')}</p>
           ${kind === 'companion' ? `<div class="srv-quick-links">
             <button type="button" class="btn btn-primary btn-sm" data-import-manifest>${icon('download', 13)} ${t('Импорт .mrpack / JSON', 'Import .mrpack / JSON')}</button>
             <button type="button" class="btn btn-ghost btn-sm" data-export-zip>${icon('archive', 13)} ${t('Выгрузить серверные моды (.zip)', 'Export server mods (.zip)')}</button>
@@ -1319,7 +1319,7 @@ export function createServersView(ctx) {
         const srv = selectedServer();
         if (!srv) return;
         const props = {
-          motd: propsForm.querySelector('#prop-motd')?.value || t('Локальный сервер Helios', 'Helios Local Server'),
+          motd: propsForm.querySelector('#prop-motd')?.value || t('Локальный сервер Perihel', 'Perihel Local Server'),
           serverPort: Math.min(65535, Math.max(1, Number(propsForm.querySelector('#prop-port')?.value) || 25565)),
           maxPlayers: Math.min(500, Math.max(1, Number(propsForm.querySelector('#prop-max')?.value) || 10)),
           difficulty: propsForm.querySelector('#prop-diff')?.value || 'normal',

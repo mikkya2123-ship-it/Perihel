@@ -70,7 +70,7 @@ pub fn effective_repo(configured_repo: &str) -> AppResult<(String, bool)> {
             return Ok((cleaned, false));
         }
     }
-    if let Ok(env_repo) = std::env::var("HELIOS_UPDATE_REPO") {
+    if let Ok(env_repo) = std::env::var("PERIHEL_UPDATE_REPO").or_else(|_| std::env::var("HELIOS_UPDATE_REPO")) {
         let cleaned = validate_repo(&env_repo)?;
         if !cleaned.is_empty() {
             return Ok((cleaned, false));
@@ -145,6 +145,111 @@ fn parse_sha256_digest(raw: Option<&str>) -> Option<String> {
     }
 }
 
+fn parse_expanded_assets_html(
+    html: &str,
+    repo: &str,
+    tag: &str,
+) -> (Option<String>, Option<String>, Option<String>) {
+    let prefix = format!("/{repo}/releases/download/{tag}/");
+    let mut fallback: Option<(String, String, Option<String>)> = None;
+
+    for chunk in html.split("<li ") {
+        let Some(start) = chunk.find(&prefix) else {
+            continue;
+        };
+        let rest = &chunk[start..];
+        let Some(end) = rest.find('"') else {
+            continue;
+        };
+        let rel_path = &rest[..end];
+        let filename = match rel_path.rsplit('/').next() {
+            Some(f) if !f.is_empty() => f,
+            _ => continue,
+        };
+        let lower = filename.to_ascii_lowercase();
+        if !lower.ends_with(".exe") {
+            continue;
+        }
+        let full_url = format!("https://github.com{rel_path}");
+        if !is_github_https_url(&full_url) {
+            continue;
+        }
+        let sha256 = chunk.find("sha256:").and_then(|pos| {
+            let hex_slice = chunk.get(pos + 7..pos + 71)?;
+            parse_sha256_digest(Some(hex_slice))
+        });
+        if lower.ends_with("-setup.exe") {
+            return (Some(full_url), Some(filename.to_string()), sha256);
+        }
+        if fallback.is_none() {
+            fallback = Some((full_url, filename.to_string(), sha256));
+        }
+    }
+
+    match fallback {
+        Some((u, n, s)) => (Some(u), Some(n), s),
+        None => (None, None, None),
+    }
+}
+
+async fn check_via_github_web(repo: &str, is_default_repo: bool) -> AppResult<UpdateCheckResult> {
+    let latest_url = format!("https://github.com/{repo}/releases/latest");
+    let resp = client()
+        .get(&latest_url)
+        .send()
+        .await
+        .map_err(|_| AppError::msg("Превышен лимит GitHub API и не удалось открыть страницу релизов"))?;
+    if !resp.status().is_success() {
+        return Err(AppError::msg(format!(
+            "Превышен лимит GitHub API (HTTP 403), резервная проверка вернула HTTP {}",
+            resp.status().as_u16()
+        )));
+    }
+    let final_path = resp.url().path().to_string();
+    let tag = final_path
+        .split_once("/releases/tag/")
+        .map(|(_, t)| t.trim_matches('/').to_string())
+        .filter(|t| !t.is_empty() && !t.contains('/'))
+        .ok_or_else(|| AppError::msg("Превышен лимит GitHub API (HTTP 403). Попробуйте позже или откройте страницу релизов"))?;
+
+    let latest_clean = tag.trim_start_matches(['v', 'V']).to_string();
+    let has_update = !latest_clean.is_empty() && is_newer_version(LAUNCHER_VERSION, &latest_clean);
+    let html_url = Some(format!("https://github.com/{repo}/releases/tag/{tag}"));
+
+    let (mut asset_url, mut asset_name, mut asset_sha256) = (None, None, None);
+    let assets_url = format!("https://github.com/{repo}/releases/expanded_assets/{tag}");
+    if let Ok(ar) = client().get(&assets_url).send().await {
+        if ar.status().is_success() {
+            if let Ok(body) = read_response_bytes_limited(ar, MAX_RELEASE_JSON_BYTES).await {
+                if let Ok(html) = std::str::from_utf8(&body) {
+                    (asset_url, asset_name, asset_sha256) = parse_expanded_assets_html(html, repo, &tag);
+                }
+            }
+        }
+    }
+
+    Ok(UpdateCheckResult {
+        configured: true,
+        is_default_repo,
+        repo: repo.to_string(),
+        current_version: LAUNCHER_VERSION.to_string(),
+        latest_version: if latest_clean.is_empty() {
+            None
+        } else {
+            Some(latest_clean)
+        },
+        has_update,
+        release_name: Some(format!("Perihel {}", tag.trim_start_matches(['v', 'V']))),
+        release_notes: Some("Загружено напрямую со страницы релизов (лимит GitHub API временно исчерпан).".to_string()),
+        published_at: None,
+        html_url,
+        asset_url,
+        asset_name,
+        asset_size: None,
+        asset_sha256,
+    })
+}
+
 pub async fn check_for_updates(configured_repo: &str) -> AppResult<UpdateCheckResult> {
     let (repo, is_default_repo) = effective_repo(configured_repo)?;
 
@@ -156,7 +261,11 @@ pub async fn check_for_updates(configured_repo: &str) -> AppResult<UpdateCheckRe
         .await
         .map_err(|_| AppError::msg("Не удалось проверить обновления: нет связи с GitHub"))?;
 
-    if resp.status().as_u16() == 404 {
+    let status_code = resp.status().as_u16();
+    if status_code == 403 || status_code == 429 {
+        return check_via_github_web(&repo, is_default_repo).await;
+    }
+    if status_code == 404 {
         return Err(AppError::msg(format!(
             "В репозитории {repo} пока нет опубликованных релизов (или он приватный)"
         )));
@@ -164,7 +273,7 @@ pub async fn check_for_updates(configured_repo: &str) -> AppResult<UpdateCheckRe
     if !resp.status().is_success() {
         return Err(AppError::msg(format!(
             "GitHub вернул ошибку HTTP {} при проверке обновлений",
-            resp.status().as_u16()
+            status_code
         )));
     }
     let bytes = read_response_bytes_limited(resp, MAX_RELEASE_JSON_BYTES).await?;
@@ -260,7 +369,7 @@ pub async fn download_update_installer(
     progress.stage("update", "Проверяем последний релиз…", 0);
     let info = check_for_updates(configured_repo).await?;
     if !info.has_update {
-        return Err(AppError::msg("У вас уже установлена последняя версия Helios"));
+        return Err(AppError::msg("У вас уже установлена последняя версия Perihel"));
     }
     let asset_url = info
         .asset_url
@@ -289,7 +398,7 @@ pub async fn download_update_installer(
     progress.stage(
         "update",
         &format!(
-            "Скачиваем Helios {}…",
+            "Скачиваем Perihel {}…",
             info.latest_version.as_deref().unwrap_or("")
         ),
         info.asset_size.unwrap_or(0),
@@ -426,5 +535,20 @@ mod tests {
         );
         assert_eq!(parse_sha256_digest(Some("sha256:short")), None);
         assert_eq!(parse_sha256_digest(None), None);
+    }
+
+    #[test]
+    fn parses_expanded_assets_fallback_html() {
+        let sample = r#"<ul><li class="Box-row"><a href="/mikkya2123-ship-it/Helios-Releases/releases/download/v1.0.7.addition/Helios_1.0.7.addition_x64-setup.exe" rel="nofollow">setup</a><span>sha256:7ecbfb4cb36b8d2947ad4937a1014939e7213ad6464e162f5d16130108c5eb39</span></li></ul>"#;
+        let (url, name, sha) = parse_expanded_assets_html(sample, "mikkya2123-ship-it/Helios-Releases", "v1.0.7.addition");
+        assert_eq!(
+            url.as_deref(),
+            Some("https://github.com/mikkya2123-ship-it/Helios-Releases/releases/download/v1.0.7.addition/Helios_1.0.7.addition_x64-setup.exe")
+        );
+        assert_eq!(name.as_deref(), Some("Helios_1.0.7.addition_x64-setup.exe"));
+        assert_eq!(
+            sha.as_deref(),
+            Some("7ecbfb4cb36b8d2947ad4937a1014939e7213ad6464e162f5d16130108c5eb39")
+        );
     }
 }

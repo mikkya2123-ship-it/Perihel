@@ -1,4 +1,4 @@
-# Helios: дизайн-система и визуальный мир
+# Perihel (ранее Helios): дизайн-система и визуальный мир
 
 <!-- impeccable:design-schema 1 -->
 

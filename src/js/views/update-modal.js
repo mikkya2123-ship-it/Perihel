@@ -3,10 +3,83 @@ import { t, tp, isEn } from '../i18n.js';
 import { esc, normalizeError, fmtDate, fmtBytes } from '../ui.js';
 import { openModal } from '../modals.js';
 
-export const APP_DISPLAY_VERSION = '1.0.7.addition';
+export const APP_DISPLAY_VERSION = '1.0.8';
 const DEFAULT_UPDATE_REPO = 'mikkya2123-ship-it/Helios-Releases';
 
 export const CHANGELOG = [
+  {
+    version: '1.0.8',
+    get tag() {
+      return t('Большое обновление', 'Major release');
+    },
+    get title() {
+      return t(
+        'Теперь Perihel (ранее Helios) + собственный оптимизатор Minecraft',
+        'Now Perihel (formerly Helios) + native Minecraft optimizer'
+      );
+    },
+    sections: [
+      {
+        get heading() {
+          return t('Почему сменили название', 'Why we renamed');
+        },
+        get items() {
+          return [
+            t(
+              'Мы правда не хотели расставаться с именем Helios, но выяснилось, что уже существует известный Minecraft-лаунчер с таким же названием на Electron (dscalzi/HeliosLauncher). Чтобы никого не путать и не давать повода для обвинений в копировании, проект переехал на Perihel — независимый лаунчер со своим кодом на Rust + Tauri.',
+              'We genuinely did not want to let go of the name Helios, but discovered an existing well-known Electron Minecraft launcher with the same name (dscalzi/HeliosLauncher). To avoid confusion or claims of copying, the project moved to Perihel — an independent Rust + Tauri launcher.'
+            ),
+            t(
+              'Все ваши сборки, миры, моды, скины и настройки из старого Helios подхватываются автоматически из той же папки без переустановки.',
+              'All existing instances, worlds, mods, skins, and settings from Helios are detected and kept automatically with zero migration hassle.'
+            ),
+            t(
+              'Старые коды обмена сборок HELIOS1-... продолжают работать наряду с новыми PERIHEL1-....',
+              'Legacy HELIOS1-... share codes continue to work alongside new PERIHEL1-... codes.'
+            ),
+          ];
+        },
+      },
+      {
+        get heading() {
+          return t('Свой движок оптимизации (без чужих модов)', 'Native optimizer engine (no extra mods)');
+        },
+        get items() {
+          return [
+            t(
+              'Новая вкладка «Оптимизация» в каждой сборке: 4 профиля (Выкл / Минимальное / Баланс / Максимальное), автоопределение CPU, GPU, ОЗУ и диска с рекомендацией под ваш ПК.',
+              'New Optimizer tab inside every instance: 4 profiles (Off / Minimal / Balanced / Maximum), automatic CPU, GPU, RAM, and disk detection with a recommendation for your PC.'
+            ),
+            t(
+              'Умный генератор JVM/GC-флагов (G1GC, Generational ZGC на Java 21+, ParallelGC) с динамическим размером региона и защитой от конфликтов с ручными аргументами.',
+              'Smart JVM/GC flag generator (G1GC, Generational ZGC on Java 21+, ParallelGC) with dynamic region sizing and conflict protection for custom arguments.'
+            ),
+            t(
+              'Поддержка Windows DirectX (закрепление дискретной видеокарты для java.exe), приоритет процесса и отключение EcoQoS только на время игры.',
+              'Windows DirectX High-Performance GPU routing for java.exe, process priority boost, and EcoQoS/Power Throttling disabled only while Minecraft runs.'
+            ),
+            t(
+              'Усыпление эффектов самого Perihel во время игры (пауза WebGL-шейдеров, снега, гирлянды и CSS-анимаций) и безопасный тюнер options.txt с бэкапом и откатом в один клик.',
+              'Sleeps Perihel visual effects during gameplay (pauses WebGL shaders, snow, garland, and CSS animations) plus a safe options.txt graphics tuner with backup and 1-click rollback.'
+            ),
+          ];
+        },
+      },
+      {
+        get heading() {
+          return t('Обновления', 'Updates');
+        },
+        get items() {
+          return [
+            t(
+              'Добавлен резервный способ проверки релизов через страницу GitHub, когда срабатывает лимит GitHub API (HTTP 403 / 429).',
+              'Added a GitHub web-redirect fallback when checking for updates hits GitHub API rate limits (HTTP 403 / 429).'
+            ),
+          ];
+        },
+      },
+    ],
+  },
   {
     version: '1.0.7.addition',
     get tag() {
@@ -28,7 +101,7 @@ export const CHANGELOG = [
             ),
             t(
               'Поздравление можно закрыть кнопкой «В лаунчер», крестиком или Esc/Enter — и переоткрыть в любой момент кнопкой ниже.',
-              'Dismiss it with “Enter Helios”, the close button, or Esc/Enter — and replay it anytime using the button below.'
+              'Dismiss it with “Enter launcher”, the close button, or Esc/Enter — and replay it anytime using the button below.'
             ),
           ];
         },
@@ -427,10 +500,11 @@ export const CHANGELOG = [
 ];
 
 export function openChangelogModal(ctx) {
+  const legacyHeliosVersions = new Set(['1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6', '1.0.7', '1.0.7.addition']);
   const releasesHtml = CHANGELOG.map(
     (rel) => `<article class="changelog-release">
       <div class="changelog-release-head">
-        <span class="changelog-ver">Helios ${esc(rel.version)}</span>
+        <span class="changelog-ver">${legacyHeliosVersions.has(rel.version) ? 'Helios' : 'Perihel'} ${esc(rel.version)}</span>
         ${rel.tag ? `<span class="changelog-tag">${esc(rel.tag)}</span>` : ''}
       </div>
       <h3 class="changelog-title">${esc(rel.title)}</h3>
@@ -463,8 +537,8 @@ export function openChangelogModal(ctx) {
     },
     html: `<header class="modal-head">
         <div>
-          <h2 id="changelog-title" class="modal-title changelog-modal-title">${t('Что нового в Helios', "What's new in Helios")} <span class="changelog-modal-ver">${esc(APP_DISPLAY_VERSION)}</span></h2>
-          <p class="modal-sub">${t('Список изменений и установка свежих версий прямо внутри Helios.', 'Release notes and in-app updates for Helios.')}</p>
+          <h2 id="changelog-title" class="modal-title changelog-modal-title">${t('Что нового в Perihel', "What's new in Perihel")} <span class="changelog-modal-ver">${esc(APP_DISPLAY_VERSION)}</span></h2>
+          <p class="modal-sub">${t('Список изменений и установка свежих версий прямо внутри Perihel.', 'Release notes and in-app updates for Perihel.')}</p>
         </div>
         <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
@@ -581,7 +655,7 @@ export function openChangelogModal(ctx) {
         }
       });
       await ctx.api.invoke('download_and_run_update', { taskId });
-      ctx.toast(t('Запускаем установщик обновления… Helios закроется.', 'Launching update installer… Helios will close.'), 'success', 5000);
+      ctx.toast(t('Запускаем установщик обновления… Perihel закроется.', 'Launching update installer… Perihel will close.'), 'success', 5000);
       statusEl.textContent = t('Запускаем установщик…', 'Launching installer…');
     } catch (error) {
       updating = false;

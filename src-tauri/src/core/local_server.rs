@@ -29,7 +29,7 @@ pub struct ServerProperties {
 impl Default for ServerProperties {
     fn default() -> Self {
         Self {
-            motd: "Локальный сервер Helios".into(),
+            motd: "Локальный сервер Perihel".into(),
             server_port: 25565,
             max_players: 10,
             online_mode: true,
@@ -133,7 +133,7 @@ pub fn write_properties(paths: &Paths, server_id: &str, props: &ServerProperties
     let lvl = safe_id(&props.level_name).unwrap_or_else(|_| "world".into());
     kv.insert("level-name".into(), lvl);
 
-    let mut out = String::from("# Helios local Minecraft server properties\n");
+    let mut out = String::from("# Perihel local Minecraft server properties\n");
     for (k, v) in kv {
         out.push_str(&format!("{k}={v}\n"));
     }

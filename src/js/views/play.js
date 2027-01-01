@@ -2,6 +2,7 @@ import { icon, instanceArt } from '../icons.js';
 import { t, tp, isEn } from '../i18n.js';
 import { translateBackendText } from '../i18n-backend.js';
 import { openServerModal } from './servers-modal.js';
+import { optimizationBadgeText } from './optimizer-tab.js';
 import { mountBlackHoleShader, unmountBlackHoleShader } from '../black-hole-shader.js';
 import { mountAuroraShader, unmountAuroraShader } from '../aurora-shader.js';
 import { mountMcIslandShader, unmountMcIslandShader } from '../mc-island-shader.js';
@@ -457,12 +458,12 @@ export function createPlayView(ctx) {
         <section class="onboarding-hero reveal" style="--i:0">
           <div class="onboarding-copy">
             <h1>${t('Любая версия Minecraft', 'Every Minecraft version')}<br>${t('в одном лаунчере.', 'in one launcher.')}</h1>
-            <p>${t('Helios запускает Vanilla, Fabric, Quilt, Forge и NeoForge. Моды, шейдеры и ресурспаки ставятся из SolsticeMods в отдельную папку каждой сборки.', "Helios launches Vanilla, Fabric, Quilt, Forge, and NeoForge. Mods, shaders, and resource packs install from SolsticeMods into each instance's own folder.")}</p>
+            <p>${t('Perihel запускает Vanilla, Fabric, Quilt, Forge и NeoForge. Моды, шейдеры и ресурспаки ставятся из SolsticeMods в отдельную папку каждой сборки.', "Perihel launches Vanilla, Fabric, Quilt, Forge, and NeoForge. Mods, shaders, and resource packs install from SolsticeMods into each instance's own folder.")}</p>
             <div class="empty-actions">
               <button type="button" class="btn btn-primary btn-lg" data-empty-create>${icon('plus', 17)} ${t('Создать первый инстанс', 'Create first instance')}</button>
               <button type="button" class="btn btn-ghost btn-lg" data-empty-account>${icon('user', 16)} ${t('Настроить профиль', 'Set up profile')}</button>
             </div>
-            <p class="onboarding-note">${t('Для игры нужна лицензионная копия Minecraft: Java Edition. Helios скачивает официальные файлы Mojang по мере запуска.', 'Playing requires a licensed copy of Minecraft: Java Edition. Helios downloads official Mojang files when you launch.')}</p>
+            <p class="onboarding-note">${t('Для игры нужна лицензионная копия Minecraft: Java Edition. Perihel скачивает официальные файлы Mojang по мере запуска.', 'Playing requires a licensed copy of Minecraft: Java Edition. Perihel downloads official Mojang files when you launch.')}</p>
           </div>
           ${blackHoleStageHtml({ caption: t('Сборка не создана', 'No instance yet'), compact: true, useShader: ctx.data.settings.blackHoleShader !== false })}
         </section>
@@ -550,6 +551,7 @@ export function createPlayView(ctx) {
             <span><span class="meta-k">${t('Наиграно', 'Playtime')}</span> <strong>${esc(fmtPlaytime(active.playtimeSecs) === '-' ? t('0 мин', '0 min') : fmtPlaytime(active.playtimeSecs))}${active.launchCount ? ` · ${active.launchCount} ${tp(active.launchCount, ['зап.', 'зап.', 'зап.'], 'launch', 'launches')}` : ''}</strong></span>
           </div>
           <div class="quick-links">
+            <button type="button" class="link-btn" data-go-optimizer>${icon('cpu', 13)} ${esc(optimizationBadgeText(active) || t('Оптимизация', 'Optimizer'))}</button>
             <button type="button" class="link-btn" data-go-worlds>${icon('globe', 13)} ${t('Миры и копии', 'Worlds & backups')}</button>
             <button type="button" class="link-btn" data-go-shots>${icon('camera', 13)} ${t('Скриншоты', 'Screenshots')}</button>
             <button type="button" class="link-btn" data-analyze-crash>${icon('zap', 13)} ${t('Проверить логи', 'Check logs')}</button>
@@ -635,7 +637,7 @@ export function createPlayView(ctx) {
             })
             .join('')}
         </div>`
-      : `<div class="empty-block servers-empty">${icon('server', 18)}<span>${t('Добавьте любимые серверы — Helios покажет онлайн, пинг и подключит в один клик.', 'Add your favorite servers — Helios shows online players, ping, and connects in one click.')}</span></div>`;
+      : `<div class="empty-block servers-empty">${icon('server', 18)}<span>${t('Добавьте любимые серверы — Perihel покажет онлайн, пинг и подключит в один клик.', 'Add your favorite servers — Perihel shows online players, ping, and connects in one click.')}</span></div>`;
     return `<div class="section-head">
         <h2 class="section-title">${t('Избранные серверы', 'Favorite servers')} <span class="hint">${servers.length ? t(`${servers.length} сохран.`, `${servers.length} saved`) : t('онлайн и пинг', 'online & ping')}</span></h2>
         <div class="servers-head-actions">
@@ -765,6 +767,14 @@ export function createPlayView(ctx) {
       }
       if (target.matches('[data-analyze-crash]')) {
         if (active) void ctx.openCrashModal?.(active.id, null);
+        return;
+      }
+      if (target.matches('[data-go-optimizer]')) {
+        if (active) {
+          ctx.state.selectedInstanceId = active.id;
+          ctx.state.instanceTab = 'optimizer';
+          ctx.navigate('instances');
+        }
         return;
       }
       if (target.matches('[data-go-worlds]')) {

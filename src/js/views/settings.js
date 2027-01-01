@@ -140,6 +140,10 @@ export function createSettingsView(ctx) {
       javaPath: javaPath || null,
       msClientId: rootEl.querySelector('#set-client-id')?.value.trim() || '',
       optimizeJvm: Boolean(rootEl.querySelector('#set-opt-jvm')?.checked),
+      defaultOptimizationLevel: rootEl.querySelector('[data-def-opt].active')?.dataset.defOpt || s.defaultOptimizationLevel || 'balanced',
+      sleepLauncherDuringGame: Boolean(rootEl.querySelector('#set-sleep-game')?.checked),
+      autoDiscreteGpu: Boolean(rootEl.querySelector('#set-auto-gpu')?.checked),
+      autoProcessBoost: Boolean(rootEl.querySelector('#set-auto-boost')?.checked),
       liquidGlass: Boolean(rootEl.querySelector('#set-glass')?.checked),
       reduceMotion: Boolean(rootEl.querySelector('#set-motion')?.checked),
       showCosmos: s.showCosmos !== false,
@@ -181,6 +185,10 @@ export function createSettingsView(ctx) {
       javaPath: s.javaPath || null,
       msClientId: s.msClientId || '',
       optimizeJvm: Boolean(s.optimizeJvm),
+      defaultOptimizationLevel: s.defaultOptimizationLevel || 'balanced',
+      sleepLauncherDuringGame: s.sleepLauncherDuringGame !== false,
+      autoDiscreteGpu: s.autoDiscreteGpu !== false,
+      autoProcessBoost: s.autoProcessBoost !== false,
       liquidGlass: s.liquidGlass !== false,
       reduceMotion: Boolean(s.reduceMotion),
       showCosmos: s.showCosmos !== false,
@@ -209,7 +217,7 @@ export function createSettingsView(ctx) {
         <section class="settings-window settings-window-main" aria-labelledby="settings-title">
           <header class="settings-window-head">
             <h1 id="settings-title">${t('Настройки', 'Settings')}</h1>
-            <p>${t('Память, Java, профиль и интерфейс. Всё хранится локально в папке Helios и применяется после нажатия «Сохранить настройки».', 'Memory, Java, profile, and interface. Everything is stored locally in the Helios folder and applied after clicking “Save settings”.')}</p>
+            <p>${t('Память, Java, профиль и интерфейс. Всё хранится локально в папке лаунчера и применяется после нажатия «Сохранить настройки».', 'Memory, Java, profile, and interface. Everything is stored locally in the launcher folder and applied after clicking “Save settings”.')}</p>
           </header>
           <fieldset class="settings-group">
             <legend>${t('Java и производительность', 'Java & performance')}</legend>
@@ -232,7 +240,7 @@ export function createSettingsView(ctx) {
             <div class="pref-row">
               <div class="pref-copy">
                 <div class="pref-title">${t('Автокопия миров перед обновлением модов', 'Auto-backup worlds before mod updates')}</div>
-                <div class="pref-desc">${t('Перед массовым обновлением модов Helios сохраняет резервные копии миров в <code>.helios/world_backups</code>.', 'Before bulk mod updates, Helios backs up your worlds to <code>.helios/world_backups</code>.')}</div>
+                <div class="pref-desc">${t('Перед массовым обновлением модов Perihel сохраняет резервные копии миров в <code>.helios/world_backups</code>.', 'Before bulk mod updates, Perihel backs up your worlds to <code>.helios/world_backups</code>.')}</div>
               </div>
               <label class="switch"><input type="checkbox" id="set-auto-backup" ${initial.autoBackupWorlds ? 'checked' : ''} aria-label="${t('Автокопия миров', 'Auto-backup worlds')}"><span class="switch-track"></span></label>
             </div>
@@ -260,14 +268,44 @@ export function createSettingsView(ctx) {
             <div class="field">
               <label class="field-label" for="set-java-path">${t('Путь к Java', 'Java path')} <span class="optional">${t('необязательно', 'optional')}</span></label>
               <input class="input" id="set-java-path" autocomplete="off" spellcheck="false" placeholder="${t('Авто: Java от Mojang', 'Auto: Mojang Java')}" value="${esc(initial.javaPath || '')}">
-              <p class="field-hint">${t('Пусто: Helios сам скачает официальный runtime Mojang под версию игры (Java 8, 17, 21 или 25). Можно указать папку JDK/JRE или путь к java.exe.', 'Leave blank to let Helios download the official Mojang runtime for each Minecraft version (Java 8, 17, 21, or 25). You can also pick a JDK/JRE folder or java.exe path.')}</p>
+              <p class="field-hint">${t('Пусто: Perihel сам скачает официальный runtime Mojang под версию игры (Java 8, 17, 21 или 25). Можно указать папку JDK/JRE или путь к java.exe.', 'Leave blank to let Perihel download the official Mojang runtime for each Minecraft version (Java 8, 17, 21, or 25). You can also pick a JDK/JRE folder or java.exe path.')}</p>
             </div>
             <div class="pref-row">
               <div class="pref-copy">
                 <div class="pref-title">${t('Оптимизированные JVM-флаги', 'Optimized JVM flags')}</div>
-                <div class="pref-desc">${t('G1GC и параметры пауз для новых инстансов. Для старых версий на Java 8 используется щадящий набор. Отключайте, если настраиваете Java вручную.', 'G1GC and pause tuning for new instances. Older Java 8 versions get a lighter preset. Disable if you tune Java manually.')}</div>
+                <div class="pref-desc">${t('Умный подбор GC (G1GC / Generational ZGC / ParallelGC) и параметров пауз для новых инстансов.', 'Smart GC selection (G1GC / Generational ZGC / ParallelGC) and pause tuning for new instances.')}</div>
               </div>
               <label class="switch"><input type="checkbox" id="set-opt-jvm" ${initial.optimizeJvm ? 'checked' : ''} aria-label="${t('Оптимизированные JVM-флаги', 'Optimized JVM flags')}"><span class="switch-track"></span></label>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Профиль оптимизации по умолчанию', 'Default optimization profile')}</div>
+                <div class="pref-desc">${t('Назначается новым сборкам. У каждой сборки его можно сменить на вкладке «Оптимизация».', 'Applied to new instances. Can be customized per instance in the Optimizer tab.')}</div>
+              </div>
+              <div class="subtabs" role="group" aria-label="${t('Профиль оптимизации по умолчанию', 'Default optimization profile')}">
+                ${[['off', t('Выкл', 'Off')], ['min', t('Мин.', 'Min')], ['balanced', t('Баланс', 'Balanced')], ['max', t('Макс.', 'Max')]].map(([id, lbl]) => `<button type="button" class="subtab${initial.defaultOptimizationLevel === id ? ' active' : ''}" data-def-opt="${id}">${lbl}</button>`).join('')}
+              </div>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Усыплять эффекты Perihel во время игры', 'Sleep Perihel effects during play')}</div>
+                <div class="pref-desc">${t('Ставит на паузу WebGL-шейдеры, снег, гирлянду и CSS-анимации, пока запущен Minecraft.', 'Pauses WebGL shaders, snow, garland, and CSS animations while Minecraft is running.')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-sleep-game" ${initial.sleepLauncherDuringGame ? 'checked' : ''} aria-label="${t('Усыплять эффекты Perihel', 'Sleep Perihel effects')}"><span class="switch-track"></span></label>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Дискретная видеокарта для Java (Windows)', 'Pin discrete GPU for Java (Windows)')}</div>
+                <div class="pref-desc">${t('Назначает режим «Высокая производительность» в DirectX для java.exe новых сборок.', 'Sets DirectX High Performance mode for java.exe on new instances.')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-auto-gpu" ${initial.autoDiscreteGpu ? 'checked' : ''} aria-label="${t('Дискретная видеокарта', 'Discrete GPU')}"><span class="switch-track"></span></label>
+            </div>
+            <div class="pref-row">
+              <div class="pref-copy">
+                <div class="pref-title">${t('Приоритет процесса и отключение EcoQoS', 'Process priority & disable EcoQoS')}</div>
+                <div class="pref-desc">${t('На время игры поднимает приоритет процесса Minecraft и отключает Windows Power Throttling.', 'Boosts Minecraft process priority and disables Windows Power Throttling while running.')}</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="set-auto-boost" ${initial.autoProcessBoost ? 'checked' : ''} aria-label="${t('Приоритет процесса', 'Process priority')}"><span class="switch-track"></span></label>
             </div>
           </fieldset>
 
@@ -362,7 +400,7 @@ export function createSettingsView(ctx) {
             <p>${t('Хранилище, источники данных и сведения о приложении.', 'Storage, data sources, and app details.')}</p>
           </header>
           <div class="storage-card">
-            <h3>${t('Хранилище Helios', 'Helios storage')}</h3>
+            <h3>${t('Хранилище Perihel', 'Perihel storage')}</h3>
             <p class="field-hint" style="margin-bottom:10px">${t('Общие файлы игры: клиент, библиотеки, ресурсы, Java и профили загрузчиков. Каждый инстанс хранит только свои моды, миры и настройки.', 'Shared game files: client, libraries, assets, Java, and loader profiles. Each instance only keeps its own mods, worlds, and configs.')}</p>
             <p class="path-line">${esc(ctx.data.sharedDir || '')}</p>
             <button type="button" class="btn btn-ghost btn-sm" data-copy-path>${icon('copy', 14)} ${t('Скопировать путь', 'Copy path')}</button>
@@ -391,10 +429,10 @@ export function createSettingsView(ctx) {
             <button type="button" class="link-btn cf-console-link" data-open-cf-console>${t('Ключ: console.curseforge.com', 'Key: console.curseforge.com')} ${icon('external', 12)}</button>
           </div>
           <div class="storage-card">
-            <h3>${t('Обновления Helios', 'Helios updates')}</h3>
+            <h3>${t('Обновления Perihel', 'Perihel updates')}</h3>
             <label class="field-label" for="set-update-repo" style="margin-top:6px">${t('GitHub-репозиторий релизов', 'GitHub releases repository')}</label>
             <input class="input" id="set-update-repo" autocomplete="off" spellcheck="false" placeholder="mikkya2123-ship-it/Helios-Releases" value="${esc(initial.updateRepo)}">
-            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code>. Свежие версии устанавливаются прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.7.addition')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default. New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.7.addition')}” button in the titlebar.`)}</p>
+            <p class="field-hint" style="margin-top:6px">${t(`По умолчанию используется <code>Helios-Releases</code> (чтобы не ломать автообновление со старого Helios). Свежие версии ставятся прямо по кнопке «${esc(ctx.data.launcherVersion || '1.0.8')}» в шапке окна.`, `Uses <code>Helios-Releases</code> by default (keeps auto-updates working from legacy Helios). New releases install right from the “${esc(ctx.data.launcherVersion || '1.0.8')}” button in the titlebar.`)}</p>
             <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" data-open-updater>${icon('refresh', 14)} ${t('Проверить сейчас', 'Check now')}</button>
           </div>
           <div class="storage-card">
@@ -405,7 +443,7 @@ export function createSettingsView(ctx) {
             <div class="pref-row" style="padding:4px 0 10px;border:0">
               <div class="pref-copy">
                 <div class="pref-title">${t('Показывать статус в Discord', 'Show activity in Discord')}</div>
-                <div class="pref-desc">${t('«Играет в Helios · <сборка>» с версией Minecraft, загрузчиком и таймером.', '“Playing Helios · <instance>” with Minecraft version, loader, and timer.')}</div>
+                <div class="pref-desc">${t('«Играет в Perihel · <сборка>» с версией Minecraft, загрузчиком и таймером.', '“Playing Perihel · <instance>” with Minecraft version, loader, and timer.')}</div>
               </div>
               <label class="switch"><input type="checkbox" id="set-discord-enabled" ${initial.discordRpcEnabled ? 'checked' : ''} aria-label="Discord Rich Presence"><span class="switch-track"></span></label>
             </div>
@@ -419,7 +457,7 @@ export function createSettingsView(ctx) {
             <div class="pref-row" style="padding:4px 0 10px;border:0">
               <div class="pref-copy">
                 <div class="pref-title">${t('Отправлять обезличенные ошибки', 'Send anonymized error reports')}</div>
-                <div class="pref-desc">${t('Только тип ошибки, версия MC/лоадера/Helios и очищенный фрагмент лога (без ника, UUID, токенов, IP, адресов серверов и имени пользователя Windows).', 'Only error type, MC/loader/Helios versions, and a scrubbed log snippet (no nickname, UUID, tokens, IP, server hostnames, or Windows username).')}</div>
+                <div class="pref-desc">${t('Только тип ошибки, версия MC/лоадера/Perihel и очищенный фрагмент лога (без ника, UUID, токенов, IP, адресов серверов и имени пользователя Windows).', 'Only error type, MC/loader/Perihel versions, and a scrubbed log snippet (no nickname, UUID, tokens, IP, server hostnames, or Windows username).')}</div>
               </div>
               <label class="switch"><input type="checkbox" id="set-telemetry" ${initial.telemetryEnabled ? 'checked' : ''} aria-label="${t('Отправлять обезличенные отчёты об ошибках', 'Send anonymized error reports')}"><span class="switch-track"></span></label>
             </div>
@@ -427,9 +465,10 @@ export function createSettingsView(ctx) {
           </div>
           <div class="storage-card">
             <h3>${t('О приложении', 'About')}</h3>
-            <p class="field-hint">Helios ${esc(ctx.data.launcherVersion || '1.0.7.addition')} · ${t('платформа', 'platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
-            <p class="about-line">${t('Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge или NeoForge. Minecraft является товарным знаком Mojang Synergies AB.', 'Unofficial launcher. Not affiliated with Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge, or NeoForge. Minecraft is a trademark of Mojang Synergies AB.')}</p>
-            <p class="about-line">${t('Приватность: токены Microsoft живут в памяти до закрытия окна, настройки и инстансы хранятся локально. Отправка обезличенных отчётов об ошибках отключается переключателем выше.', 'Privacy: Microsoft tokens live in memory until the window closes; settings and instances are stored locally. Anonymized error reports can be disabled using the toggle above.')}</p>
+            <p class="field-hint">Perihel ${esc(ctx.data.launcherVersion || '1.0.8')} · ${t('ранее Helios · платформа', 'formerly Helios · platform')} ${esc(ctx.data.platform || 'windows-x64')}${ctx.isMock ? t(' · режим предпросмотра интерфейса', ' · UI preview mode') : ''}</p>
+            <p class="about-line">${t('Почему теперь Perihel: мы не хотели убирать имя Helios, но нашли известный старый лаунчер на Electron с тем же названием (dscalzi/HeliosLauncher). Чтобы никого не путать и не давать повода для обвинений в копировании, проект перешёл на Perihel. Код полностью свой (Rust + Tauri), все старые сборки и данные сохраняются автоматически.', 'Why Perihel: we didn’t want to drop the name Helios, but found an established Electron launcher with the same name (dscalzi/HeliosLauncher). To avoid confusion or claims of copying, we renamed the project to Perihel. Everything is written from scratch in Rust + Tauri, and all legacy instances are kept automatically.')}</p>
+            <p class="about-line">${t('Неофициальный лаунчер. Не связан с Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge, NeoForge или dscalzi/HeliosLauncher. Minecraft является товарным знаком Mojang Synergies AB.', 'Unofficial launcher. Not affiliated with Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, Forge, NeoForge, or dscalzi/HeliosLauncher. Minecraft is a trademark of Mojang Synergies AB.')}</p>
+            <p class="about-line">${t('Telegram: @perihel_launcher · Приватность: токены Microsoft живут в памяти до закрытия окна, настройки и инстансы хранятся локально.', 'Telegram: @perihel_launcher · Privacy: Microsoft tokens live in memory until the window closes; settings and instances are stored locally.')}</p>
           </div>
         </aside>
       </div>
@@ -446,6 +485,13 @@ export function createSettingsView(ctx) {
     rootEl.querySelector('#set-java-path').value = initial.javaPath || '';
     rootEl.querySelector('#set-client-id').value = initial.msClientId || '';
     rootEl.querySelector('#set-opt-jvm').checked = initial.optimizeJvm;
+    rootEl.querySelectorAll('[data-def-opt]').forEach((b) => b.classList.toggle('active', b.dataset.defOpt === initial.defaultOptimizationLevel));
+    const slp = rootEl.querySelector('#set-sleep-game');
+    if (slp) slp.checked = initial.sleepLauncherDuringGame;
+    const gpu = rootEl.querySelector('#set-auto-gpu');
+    if (gpu) gpu.checked = initial.autoDiscreteGpu;
+    const bst = rootEl.querySelector('#set-auto-boost');
+    if (bst) bst.checked = initial.autoProcessBoost;
     rootEl.querySelector('#set-glass').checked = initial.liquidGlass;
     rootEl.querySelector('#set-motion').checked = initial.reduceMotion;
     const bhShader = rootEl.querySelector('#set-bh-shader');
@@ -544,6 +590,11 @@ export function createSettingsView(ctx) {
         } catch (err) {
           ctx.toast(normalizeError(err), 'error');
         }
+        return;
+      }
+      if (btn.matches('[data-def-opt]')) {
+        rootEl.querySelectorAll('[data-def-opt]').forEach((b) => b.classList.toggle('active', b === btn));
+        updateDirty();
         return;
       }
       if (btn.matches('[data-style-toggle]')) {

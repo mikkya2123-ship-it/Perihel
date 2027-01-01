@@ -1228,9 +1228,9 @@ pub fn analyze_text_for_instance(
             }
         }
         let detail = if entry.is_outdated {
-            "Нажмите кнопку ниже — Helios скачает актуальную совместимую версию из SolsticeMods и заменит старый файл.".into()
+            "Нажмите кнопку ниже — Perihel скачает актуальную совместимую версию из SolsticeMods и заменит старый файл.".into()
         } else {
-            format!("Нажмите кнопку ниже — Helios сам найдёт и поставит «{title_name}» вместе со всеми зависимостями.")
+            format!("Нажмите кнопку ниже — Perihel сам найдёт и поставит «{title_name}» вместе со всеми зависимостями.")
         };
         let fix_label = if entry.is_outdated {
             format!("Обновить «{title_name}»")
@@ -1426,7 +1426,7 @@ pub fn analyze_text_for_instance(
             severity: "critical".into(),
             title: "Неподходящая версия Java".into(),
             summary: format!("Игра или один из модов собран под {needed}, а сейчас используется другая Java."),
-            detail: "Очистите поле «Путь к Java» в настройках Helios, чтобы лаунчер сам выбрал нужный runtime от Mojang.".into(),
+            detail: "Очистите поле «Путь к Java» в настройках Perihel, чтобы лаунчер сам выбрал нужный runtime от Mojang.".into(),
             fix_kind: Some("open_settings".into()),
             fix_label: Some("Открыть настройки Java".into()),
             fix_payload: None,
@@ -1529,7 +1529,7 @@ pub fn analyze_text_for_instance(
                 severity: "critical".into(),
                 title: "Конфликт модулей Forge с client.jar".into(),
                 summary: format!("Моды тут ни при чём: Java увидела базовый jar игры ({mod_a}) и модуль minecraft одновременно (пакет {pkg})."),
-                detail: "В Helios это исправлено (базовый jar добавляется в -DignoreList). Обновите лаунчер до последней версии.".into(),
+                detail: "В Perihel это исправлено (базовый jar добавляется в -DignoreList). Обновите лаунчер до последней версии.".into(),
                 fix_kind: Some("open_folder".into()),
                 fix_label: Some("Открыть папку сборки".into()),
                 fix_payload: None,
@@ -1563,7 +1563,7 @@ pub fn analyze_text_for_instance(
             severity: "critical".into(),
             title: "Не найдена библиотека или главный класс запуска".into(),
             summary: "Java не смогла найти нужный класс игры или загрузчика — обычно это повреждённая библиотека или недостающая зависимость.".into(),
-            detail: "Посмотрите фрагмент лога ниже — часто там видно имя недостающей библиотеки — либо обновите Helios.".into(),
+            detail: "Посмотрите фрагмент лога ниже — часто там видно имя недостающей библиотеки — либо обновите Perihel.".into(),
             fix_kind: Some("open_folder".into()),
             fix_label: Some("Открыть папку сборки".into()),
             fix_payload: None,

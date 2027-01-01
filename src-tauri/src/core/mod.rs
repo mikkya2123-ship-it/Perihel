@@ -13,6 +13,7 @@ pub mod local_server;
 pub mod mod_cleanup;
 pub mod models;
 pub mod modrinth;
+pub mod optimizer;
 pub mod paths;
 pub mod prepare;
 pub mod progress;

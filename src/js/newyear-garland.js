@@ -434,7 +434,7 @@ function stepAndDraw(now) {
 }
 
 function loop(now) {
-  if (!running || !isNewYear()) {
+  if (!running || !isNewYear() || document.body.classList.contains('game-sleeping')) {
     rafId = 0;
     return;
   }
@@ -498,12 +498,17 @@ function bindEvents() {
     pointer.x = e.clientX;
     pointer.y = e.clientY;
   }, { passive: true });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && isNewYear() && running && !rafId && !isReduced()) {
+  const onWake = () => {
+    if (!document.hidden && !document.body.classList.contains('game-sleeping') && isNewYear() && running && !rafId && !isReduced()) {
       lastTs = 0;
       rafId = requestAnimationFrame(loop);
+    } else if (document.body.classList.contains('game-sleeping') && rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
     }
-  });
+  };
+  document.addEventListener('visibilitychange', onWake);
+  document.addEventListener('helios:sleep-changed', onWake);
 }
 
 export function syncNewYearGarland(active) {

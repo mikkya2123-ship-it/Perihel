@@ -1024,7 +1024,7 @@ fn uses_file_prefix_in_options(version_id: &str) -> bool {
 
 fn build_skin_pack_mcmeta(version_id: &str) -> String {
     let (maj, min, patch) = parse_mc_version(version_id);
-    let desc = "Локальный скин Helios";
+    let desc = "Локальный скин Perihel";
     if maj >= 26 || (maj == 1 && (min > 21 || (min == 21 && patch >= 9))) {
         let pack_format = if maj >= 26 {
             84

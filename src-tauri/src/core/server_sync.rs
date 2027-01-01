@@ -1253,7 +1253,7 @@ fn parse_server_kick_focused(focused: &str, loader: &str) -> KickDiagnosis {
             kind: "mod_mismatch".into(),
             title: "Сервер отклонил моды клиента".into(),
             summary: format!("На стороне сервера не прошёл канал: {}.", client_side_rejected.join(", ")),
-            detail: "Нажмите «Исправить автоматически» — Helios установит недостающие моды с Modrinth (или обновит их до нужной версии).".into(),
+            detail: "Нажмите «Исправить автоматически» — Perihel установит недостающие моды с Modrinth (или обновит их до нужной версии).".into(),
             missing_slugs: client_side_rejected,
             version_fixes: vec![],
             server_mod_ids,
@@ -1276,9 +1276,9 @@ fn parse_server_kick_focused(focused: &str, loader: &str) -> KickDiagnosis {
             format!(" На сервере нет: {}.", absent_on_server.join(", "))
         };
         let detail = if has_exact {
-            format!("Helios прочитал debug.log и знает точные версии сервера. Нажмите «Исправить автоматически» — он скачает нужные версии с Modrinth и уберёт старые файлы в отключённые.{absent_note}")
+            format!("Perihel прочитал debug.log и знает точные версии сервера. Нажмите «Исправить автоматически» — он скачает нужные версии с Modrinth и уберёт старые файлы в отключённые.{absent_note}")
         } else {
-            format!("В latest.log нет точных номеров версий (они пишутся в debug.log). Сверьте версии на экране игры или перезапустите сборку через Helios.{absent_note}")
+            format!("В latest.log нет точных номеров версий (они пишутся в debug.log). Сверьте версии на экране игры или перезапустите сборку через Perihel.{absent_note}")
         };
         return KickDiagnosis {
             found: true,
@@ -1300,7 +1300,7 @@ fn parse_server_kick_focused(focused: &str, loader: &str) -> KickDiagnosis {
             kind: "auth".into(),
             title: "Сервер требует лицензию Microsoft".into(),
             summary: "У сервера включён режим online-mode=true, а сейчас используется локальный (офлайн) профиль.".into(),
-            detail: "Либо войдите через Microsoft в Helios, либо включите cracked/offline в настройках сервера (для локального сервера: online-mode=false).".into(),
+            detail: "Либо войдите через Microsoft в Perihel, либо включите cracked/offline в настройках сервера (для локального сервера: online-mode=false).".into(),
             missing_slugs: vec![],
             version_fixes: vec![],
             server_mod_ids,
@@ -1498,7 +1498,7 @@ fn parse_server_kick_focused(focused: &str, loader: &str) -> KickDiagnosis {
             kind: "mod_mismatch".into(),
             title: "Не совпадают моды с сервером".into(),
             summary,
-            detail: "Нажмите «Исправить автоматически» ниже — Helios скачает недостающие моды вместе с зависимостями.".into(),
+            detail: "Нажмите «Исправить автоматически» ниже — Perihel скачает недостающие моды вместе с зависимостями.".into(),
             missing_slugs: slugs,
             version_fixes: vec![],
             server_mod_ids,
@@ -1513,7 +1513,7 @@ fn parse_server_kick_focused(focused: &str, loader: &str) -> KickDiagnosis {
             kind: "dyn_ip".into(),
             title: "Aternos попросил динамический адрес".into(),
             summary: format!("Вместо обычного адреса сервер просит зайти через {dyn_addr}."),
-            detail: "Нажмите «Подключить через этот адрес» — Helios сразу запустит игру напрямую. Чтобы постоянно заходить по *.aternos.me, можно сменить DNS в Windows на 1.1.1.1 или 8.8.8.8.".into(),
+            detail: "Нажмите «Подключить через этот адрес» — Perihel сразу запустит игру напрямую. Чтобы постоянно заходить по *.aternos.me, можно сменить DNS в Windows на 1.1.1.1 или 8.8.8.8.".into(),
             missing_slugs: vec![],
             version_fixes: vec![],
             server_mod_ids,
@@ -1537,7 +1537,7 @@ fn parse_server_kick_focused(focused: &str, loader: &str) -> KickDiagnosis {
             detail: if is_aternos {
                 "Если сервер запущен — проверьте динамический адрес *.aternos.host:порт или смените DNS в Windows на 1.1.1.1 / 8.8.8.8.".into()
             } else {
-                "Если это Aternos — запустите его на сайте aternos.org. Для exaroton / Pterodactyl / локального сервера нажмите «Запустить» прямо в Helios.".into()
+                "Если это Aternos — запустите его на сайте aternos.org. Для exaroton / Pterodactyl / локального сервера нажмите «Запустить» прямо в Perihel.".into()
             },
             missing_slugs: vec![],
             version_fixes: vec![],
@@ -1553,7 +1553,7 @@ fn parse_server_kick_focused(focused: &str, loader: &str) -> KickDiagnosis {
             kind: "aternos_redirect_hint".into(),
             title: "Aternos отклонил вход на уровне прокси".into(),
             summary: "Minecraft не записывает текст экрана Aternos в latest.log — обычно там указан временный адрес вида *.aternos.host:порт.".into(),
-            detail: "Вставьте ниже адрес (или весь текст ошибки с экрана игры) — Helios сам вытащит *.aternos.host:порт и зайдёт через него. Постоянное решение: DNS 1.1.1.1 или 8.8.8.8.".into(),
+            detail: "Вставьте ниже адрес (или весь текст ошибки с экрана игры) — Perihel сам вытащит *.aternos.host:порт и зайдёт через него. Постоянное решение: DNS 1.1.1.1 или 8.8.8.8.".into(),
             missing_slugs: vec![],
             version_fixes: vec![],
             server_mod_ids,
@@ -1935,7 +1935,7 @@ pub fn build_preflight_from_ping_meta(
             "issues".to_string(),
             format!("Нужно поправить перед входом ({total_issues})"),
             format!(
-                "Helios заранее сравнил ваши моды с сервером ({checked_count} проверено, {ignored_count} серверных/оптимизационных пропущено). Нажмите «Исправить автоматически» — все нужные версии поставятся разом.{trunc_note}"
+                "Perihel заранее сравнил ваши моды с сервером ({checked_count} проверено, {ignored_count} серверных/оптимизационных пропущено). Нажмите «Исправить автоматически» — все нужные версии поставятся разом.{trunc_note}"
             ),
         )
     } else {
@@ -2076,7 +2076,7 @@ pub async fn run_preflight_check(
         return PreflightReport {
             status: "offline".into(),
             headline: "Сервер выключен".into(),
-            detail: "Включите сервер, чтобы Helios заранее проверил все моды и версии до запуска игры — или импортируйте .mrpack/JSON во вкладке «Моды и сверка».".into(),
+            detail: "Включите сервер, чтобы Perihel заранее проверил все моды и версии до запуска игры — или импортируйте .mrpack/JSON во вкладке «Моды и сверка».".into(),
             source: "none".into(),
             server_online: false,
             latency_ms: None,
@@ -2337,6 +2337,7 @@ mod tests {
             playtime_secs: 0,
             launch_count: 0,
             optimize_jvm: true,
+            optimization: Default::default(),
             custom_jvm_args: vec![],
             resolution: None,
             notes: String::new(),

@@ -239,6 +239,7 @@ async fn online_prepare_classic_version() {
         launch_count: 0,
         skin_id: None,
         optimize_jvm: true,
+        optimization: Default::default(),
         custom_jvm_args: vec![],
         resolution: None,
         notes: String::new(),

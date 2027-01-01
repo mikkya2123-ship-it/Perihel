@@ -21,7 +21,8 @@ use std::sync::{Arc, Mutex};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-pub const SHARE_PREFIX: &str = "HELIOS1-";
+pub const SHARE_PREFIX: &str = "PERIHEL1-";
+pub const LEGACY_SHARE_PREFIX: &str = "HELIOS1-";
 const MAX_CODE_CHARS: usize = 65_536;
 const MAX_DECOMPRESSED_BYTES: u64 = 512 * 1024;
 const MAX_CONFIG_TOTAL_BYTES: u64 = 20 * 1024 * 1024;
@@ -267,7 +268,8 @@ pub fn decode_share_code(raw: &str) -> AppResult<SharePack> {
     }
     let payload = trimmed
         .strip_prefix(SHARE_PREFIX)
-        .ok_or_else(|| AppError::msg("Код должен начинаться с HELIOS1-"))?;
+        .or_else(|| trimmed.strip_prefix(LEGACY_SHARE_PREFIX))
+        .ok_or_else(|| AppError::msg("Код должен начинаться с PERIHEL1- или HELIOS1-"))?;
     let gz = from_b64url(payload).map_err(|_| AppError::msg("Повреждённый код сборки"))?;
     let dec = GzDecoder::new(&gz[..]);
     let mut raw_json = Vec::new();
@@ -283,7 +285,7 @@ pub fn decode_share_code(raw: &str) -> AppResult<SharePack> {
 
 fn validate_pack(pack: &SharePack) -> AppResult<()> {
     if pack.v != 1 {
-        return Err(AppError::msg("Неподдерживаемая версия формата сборки Helios"));
+        return Err(AppError::msg("Неподдерживаемая версия формата сборки Perihel"));
     }
     let _ = safe_id(&pack.mc_version)?;
     if let Some(lv) = pack.loader_version.as_deref().filter(|s| !s.is_empty()) {
@@ -718,9 +720,12 @@ mod tests {
             created_at: "2026-12-30T00:00:00Z".into(),
         };
         let code = encode_share_code(&pack).unwrap();
-        assert!(code.starts_with(SHARE_PREFIX));
+        assert!(code.starts_with("PERIHEL1-"));
         let decoded = decode_share_code(&code).unwrap();
         assert_eq!(decoded.name, pack.name);
+        let legacy = format!("HELIOS1-{}", &code["PERIHEL1-".len()..]);
+        let decoded_legacy = decode_share_code(&legacy).unwrap();
+        assert_eq!(decoded_legacy.name, pack.name);
         assert_eq!(decoded.mods.len(), 1);
         assert_eq!(decoded.server.as_ref().unwrap().address, "friends.aternos.me");
         assert!(decode_share_code("INVALID-123").is_err());

@@ -386,6 +386,7 @@ export function renderVersionModal(modalEl, ctx) {
     const submit = modalEl.querySelector('[data-submit]');
     submit.disabled = true;
     submit.innerHTML = `${icon('refresh', 15, 'spin')} ${t('Создаём…', 'Creating…')}`;
+    const optLevel = modalEl.querySelector('input[name="opt-level"]:checked')?.value || null;
     try {
       const data = await invokeCreate({
         name,
@@ -395,6 +396,7 @@ export function renderVersionModal(modalEl, ctx) {
         loaderVersion: loader === 'vanilla' ? null : loaderVersion,
         memoryMb: Math.min(32768, Math.max(512, Math.round(Number(ctx.data.form.memoryMb)) || 4096)),
         resolution,
+        optimizationLevel: optLevel,
       });
       const createdId = data.settings.activeInstance;
       ctx.applyBootstrap(data);
@@ -418,7 +420,7 @@ export function renderVersionModal(modalEl, ctx) {
           ctx.toast(t(`Инстанс создан, но часть пресетов не поставилась: ${normalizeError(err)}`, `Instance created, but some presets failed to install: ${normalizeError(err)}`), 'info', 6800);
         }
       } else {
-        ctx.toast(t(`Инстанс «${name}» создан. Нажмите «Играть», и Helios докачает нужные файлы.`, `Instance "${name}" created. Click Play and Helios will download the required files.`), 'success', 6000);
+        ctx.toast(t(`Инстанс «${name}» создан. Нажмите «Играть», и Perihel докачает нужные файлы.`, `Instance "${name}" created. Click Play and Perihel will download the required files.`), 'success', 6000);
       }
       ctx.closeModal();
       ctx.navigate('launch');
@@ -486,6 +488,20 @@ export function createModalHtml(ctx) {
       <p class="field-hint" data-loader-hint></p>
     </div>
     <div class="field" data-loader-versions></div>
+    <div class="field">
+      <span class="field-label">${t('Оптимизация Perihel', 'Perihel optimizer')} <span class="optional">${t('наш движок · без чужих модов', 'native engine · no extra mods')}</span></span>
+      <div class="preset-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+        ${(() => {
+          const defLvl = ctx.data?.settings?.defaultOptimizationLevel || 'balanced';
+          return [
+            ['off', t('Выкл', 'Off'), t('Только ОЗУ', 'RAM only')],
+            ['min', t('Мин.', 'Min'), t('Лёгкий GC', 'Light GC')],
+            ['balanced', t('Баланс', 'Balanced'), t('G1GC + GPU', 'G1GC + GPU')],
+            ['max', t('Макс.', 'Max'), t('ZGC + FPS', 'ZGC + FPS')],
+          ].map(([id, name, desc]) => `<label class="preset-card"><input type="radio" name="opt-level" value="${id}" ${defLvl === id ? 'checked' : ''}><span><strong>${name}</strong><small>${desc}</small></span></label>`).join('');
+        })()}
+      </div>
+    </div>
     <div class="field" data-presets-wrap>
       <span class="field-label">${t('Стартовый набор модов', 'Starter mod presets')} <span class="optional">${t('для Fabric / Quilt / Forge / NeoForge', 'for Fabric / Quilt / Forge / NeoForge')}</span></span>
       <div class="preset-grid">

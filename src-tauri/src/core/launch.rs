@@ -247,50 +247,17 @@ pub fn build_launch_plan(
         .join(separator);
     let library_dir = paths.libraries_dir();
 
-    let mut jvm_args: Vec<String> = Vec::new();
-    let memory = instance.memory_mb.clamp(256, 65536);
-    let initial = (memory / 4).clamp(256, 1024);
-    jvm_args.push(format!("-Xms{initial}m"));
-    jvm_args.push(format!("-Xmx{memory}m"));
-    if instance.optimize_jvm {
-        if resolved.jvm_major() >= 17 {
-            jvm_args.extend(
-                [
-                    "-XX:+UseG1GC",
-                    "-XX:+ParallelRefProcEnabled",
-                    "-XX:MaxGCPauseMillis=200",
-                    "-XX:+UnlockExperimentalVMOptions",
-                    "-XX:+DisableExplicitGC",
-                    "-XX:+AlwaysPreTouch",
-                    "-XX:G1NewSizePercent=30",
-                    "-XX:G1MaxNewSizePercent=40",
-                    "-XX:G1HeapRegionSize=8M",
-                    "-XX:G1ReservePercent=20",
-                    "-XX:G1HeapWastePercent=5",
-                    "-XX:G1MixedGCCountTarget=4",
-                    "-XX:InitiatingHeapOccupancyPercent=15",
-                    "-XX:G1MixedGCLiveThresholdPercent=90",
-                    "-XX:G1RSetUpdatingPauseTimePercent=5",
-                    "-XX:SurvivorRatio=32",
-                    "-XX:+PerfDisableSharedMem",
-                    "-XX:MaxTenuringThreshold=1",
-                ]
-                .iter()
-                .map(|s| s.to_string()),
-            );
-        } else {
-            jvm_args.extend(
-                [
-                    "-XX:+UseG1GC",
-                    "-XX:+ParallelRefProcEnabled",
-                    "-XX:MaxGCPauseMillis=200",
-                    "-XX:+DisableExplicitGC",
-                ]
-                .iter()
-                .map(|s| s.to_string()),
-            );
-        }
-    }
+    let sys_mem = crate::core::system::detect_system_memory();
+    let logical_cores = std::thread::available_parallelism()
+        .map(|n| n.get() as u32)
+        .unwrap_or(4);
+    let jvm_plan = crate::core::optimizer::build_jvm_plan(
+        instance,
+        resolved.jvm_major(),
+        logical_cores,
+        sys_mem.available_mb,
+    );
+    let mut jvm_args: Vec<String> = jvm_plan.flags;
     for arg in &instance.custom_jvm_args {
         jvm_args.extend(split_args_preserving_quotes(arg));
     }
@@ -432,7 +399,7 @@ pub fn build_launch_plan(
     );
     map.insert("user_properties", "{}".to_string());
     map.insert("natives_directory", natives_dir.to_string_lossy().to_string());
-    map.insert("launcher_name", "Helios".to_string());
+    map.insert("launcher_name", "Perihel".to_string());
     map.insert("launcher_version", LAUNCHER_VERSION.to_string());
     map.insert("classpath", classpath);
     map.insert("classpath_separator", separator.to_string());
@@ -546,6 +513,7 @@ mod tests {
             launch_count: 0,
             skin_id: None,
             optimize_jvm: false,
+            optimization: Default::default(),
             custom_jvm_args: vec![],
             resolution: None,
             notes: String::new(),
@@ -607,6 +575,7 @@ mod tests {
             launch_count: 0,
             skin_id: None,
             optimize_jvm: false,
+            optimization: Default::default(),
             custom_jvm_args: vec![],
             resolution: None,
             notes: String::new(),

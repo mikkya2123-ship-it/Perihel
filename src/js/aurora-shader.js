@@ -528,7 +528,7 @@ class AuroraRenderer {
 
   tick(ts) {
     this.rafId = 0;
-    if (!this.container || !this.container.isConnected || document.hidden) return;
+    if (!this.container || !this.container.isConnected || document.hidden || document.body.classList.contains('game-sleeping')) return;
 
     const dt = this.lastTs ? Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000)) : 1 / 60;
     this.lastTs = ts;
@@ -549,7 +549,7 @@ class AuroraRenderer {
   }
 
   handleVisibility() {
-    if (document.hidden) {
+    if (document.hidden || document.body.classList.contains('game-sleeping')) {
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = 0;
@@ -587,9 +587,10 @@ class AuroraRenderer {
       this.resizeObs.observe(container);
     }
     document.addEventListener('visibilitychange', this.onVisibility);
+    document.addEventListener('helios:sleep-changed', this.onVisibility);
 
     this.lastTs = 0;
-    if (!this.isReducedMotion() && !document.hidden) {
+    if (!this.isReducedMotion() && !document.hidden && !document.body.classList.contains('game-sleeping')) {
       this.rafId = requestAnimationFrame(this.onTick);
     }
     return true;
@@ -619,6 +620,7 @@ class AuroraRenderer {
       this.resizeObs = null;
     }
     document.removeEventListener('visibilitychange', this.onVisibility);
+    document.removeEventListener('helios:sleep-changed', this.onVisibility);
     this.container = null;
     this.lastTs = 0;
   }

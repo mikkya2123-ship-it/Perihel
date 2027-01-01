@@ -282,7 +282,7 @@ async fn complete_minecraft_chain(
     }
     if !has_java_entitlement(&ent) {
         return Err(AppError::msg(
-            "На этом Microsoft-аккаунте нет Minecraft: Java Edition. Helios запускает игру только для лицензионных аккаунтов.",
+            "На этом Microsoft-аккаунте нет Minecraft: Java Edition. Perihel запускает игру только для лицензионных аккаунтов.",
         ));
     }
 

@@ -98,14 +98,24 @@ impl Paths {
     }
 
     pub fn default_base() -> PathBuf {
-        if let Ok(home) = std::env::var("HELIOS_HOME") {
-            if !home.trim().is_empty() {
-                return PathBuf::from(home);
+        for var in ["PERIHEL_HOME", "HELIOS_HOME"] {
+            if let Ok(home) = std::env::var(var) {
+                if !home.trim().is_empty() {
+                    return PathBuf::from(home);
+                }
             }
         }
-        dirs::data_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("Helios")
+        let data = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+        let perihel_dir = data.join("Perihel");
+        let legacy_helios_dir = data.join("Helios");
+        // Keep existing Helios data intact for seamless upgrades; new installs use Perihel.
+        if perihel_dir.exists() {
+            perihel_dir
+        } else if legacy_helios_dir.exists() {
+            legacy_helios_dir
+        } else {
+            perihel_dir
+        }
     }
 
     pub fn ensure(&self) -> AppResult<()> {
@@ -127,7 +137,12 @@ impl Paths {
     }
 
     pub fn settings_file(&self) -> PathBuf {
-        self.base.join("helios.json")
+        let legacy = self.base.join("helios.json");
+        if legacy.exists() {
+            legacy
+        } else {
+            self.base.join("perihel.json")
+        }
     }
 
     pub fn cache_dir(&self) -> PathBuf {

@@ -476,7 +476,7 @@ export function createSkinsView(ctx) {
           <p class="dep-note">${
             isMs
               ? t('Кнопка «Применить» загрузит скин прямо в ваш Microsoft-аккаунт Minecraft через официальный API Mojang.', '“Apply” uploads this skin directly to your Minecraft Microsoft account via the official Mojang API.')
-              : t('Вы используете локальный офлайн-профиль. При запуске игры Helios автоматически подключит скин для одиночного мира (через ресурспак HeliosSkin.zip или папку CustomSkinLoader/OfflineSkins, если такой мод установлен). Для смены скина на онлайн-серверах войдите через Microsoft.', 'You are using a local offline profile. On launch, Helios automatically applies this skin in singleplayer (via the HeliosSkin.zip resource pack or CustomSkinLoader/OfflineSkins if installed). Sign in with Microsoft to change skins on online servers.')
+              : t('Вы используете локальный офлайн-профиль. При запуске игры Perihel автоматически подключит скин для одиночного мира (через ресурспак HeliosSkin.zip или папку CustomSkinLoader/OfflineSkins, если такой мод установлен). Для смены скина на онлайн-серверах войдите через Microsoft.', 'You are using a local offline profile. On launch, Perihel automatically applies this skin in singleplayer (via the HeliosSkin.zip resource pack or CustomSkinLoader/OfflineSkins if installed). Sign in with Microsoft to change skins on online servers.')
           }</p>
           ${isSavedTab ? `<div style="margin-top:14px"><button type="button" class="btn btn-quiet btn-sm" style="color:var(--danger)" data-skin-delete>${icon('trash', 14)} ${t('Удалить из «Моих скинов»', 'Remove from “My skins”')}</button></div>` : ''}
         </div>
@@ -577,7 +577,7 @@ export function createSkinsView(ctx) {
       if (btn.matches('[data-skin-delete]')) {
         const ok = await ctx.confirmDialog({
           title: t('Удалить скин из «Моих скинов»?', 'Remove skin from “My skins”?'),
-          message: t(`Файл «${item.name}» будет удалён из папки Helios.`, `“${item.name}” will be deleted from the Helios folder.`),
+          message: t(`Файл «${item.name}» будет удалён из папки Perihel.`, `“${item.name}” will be deleted from the Perihel folder.`),
           confirmText: t('Удалить', 'Delete'),
           danger: true,
         });

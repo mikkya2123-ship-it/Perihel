@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const LAUNCHER_VERSION: &str = "1.0.7.addition";
+pub const LAUNCHER_VERSION: &str = "1.0.8";
 
 fn default_true() -> bool {
     true
@@ -52,6 +52,8 @@ pub struct Instance {
     pub skin_id: Option<String>,
     #[serde(default = "default_true")]
     pub optimize_jvm: bool,
+    #[serde(default)]
+    pub optimization: crate::core::optimizer::OptimizationConfig,
     #[serde(default)]
     pub custom_jvm_args: Vec<String>,
     #[serde(default)]
@@ -153,6 +155,14 @@ pub struct Settings {
     pub ms_client_id: String,
     #[serde(default = "default_true")]
     pub optimize_jvm: bool,
+    #[serde(default)]
+    pub default_optimization_level: crate::core::optimizer::OptimizationLevel,
+    #[serde(default = "default_true")]
+    pub sleep_launcher_during_game: bool,
+    #[serde(default = "default_true")]
+    pub auto_discrete_gpu: bool,
+    #[serde(default = "default_true")]
+    pub auto_process_boost: bool,
     #[serde(default = "default_true")]
     pub liquid_glass: bool,
     #[serde(default)]
@@ -204,6 +214,10 @@ impl Default for Settings {
             java_path: None,
             ms_client_id: String::new(),
             optimize_jvm: true,
+            default_optimization_level: crate::core::optimizer::OptimizationLevel::Balanced,
+            sleep_launcher_during_game: true,
+            auto_discrete_gpu: true,
+            auto_process_boost: true,
             liquid_glass: true,
             reduce_motion: false,
             show_cosmos: true,

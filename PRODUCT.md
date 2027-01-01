@@ -16,7 +16,7 @@ Rust + Tauri 2 (WebView2) + vanilla HTML/CSS/ES-modules. No frontend framework o
 
 ## Product Purpose
 
-Helios starts Minecraft: Java Edition in the exact configuration the player wants and keeps everything else out of the way. It resolves every official game version from Mojang metadata, installs vanilla, Fabric, Quilt, Forge and NeoForge instances, downloads only missing files, lets the player install mods, shaders, resource packs and modpacks from SolsticeMods, and launches the game with tuned JVM settings.
+Perihel (formerly Helios) starts Minecraft: Java Edition in the exact configuration the player wants and keeps everything else out of the way. It resolves every official game version from Mojang metadata, installs vanilla, Fabric, Quilt, Forge and NeoForge instances, downloads only missing files, lets the player install mods, shaders, resource packs and modpacks from SolsticeMods, and launches the game with tuned JVM settings.
 
 ## Positioning
 
@@ -38,7 +38,7 @@ The player opens the launcher before a game session, picks an instance, optional
 
 ## Brand Commitments
 
-- Product name: Helios. Mod catalog name: SolsticeMods.
+- Product name: Perihel (formerly Helios; renamed to avoid colliding with `dscalzi/HeliosLauncher`). Mod catalog name: SolsticeMods.
 - Visual direction: monochrome with a slight cosmic note; rounded surfaces, generous pill-shaped controls and restrained Liquid Glass on the Play button and SolsticeMods search field (clear centre, rim refraction calculated from a rounded-box SDF and Snell's law, lit and shaded rim, subtle chromatic split and elastic pointer response; the Play button rim can be grabbed and pulled like soft jelly with spring-back). A second built-in Minecraft style switches the whole interface to a pixel font, square bevelled controls, dirt and stone textures and a play menu button; the launch screen omits the hero illustration and uses a single-column layout. The style is chosen in Settings through a compact button with a same-width drawer sliding out from under it, listing only the two style names. No thin separating lines, neon, star fields or decorative card grids. Original design inspired by references, never copied from them.
 - The interface language is Russian; product names and technical identifiers stay in their original form.
 

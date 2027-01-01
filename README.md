@@ -1,14 +1,16 @@
-# Helios
+# Perihel (ранее Helios)
 
-**Helios** — быстрый нативный лаунчер Minecraft: Java Edition на Rust + Tauri 2 с собственным каталогом модов **SolsticeMods**. Монохромная «обсерватория сборок»: все версии и загрузчики из официальных источников, изолированные инстансы, живой каталог Modrinth. Интерфейс построен на мягких скруглениях, заливках и ANSI-арте чёрной дыры на экране запуска, без тонких разделительных линий; кнопка «Играть» и поиск SolsticeMods используют аккуратный Liquid Glass.
+**Perihel** (ранее **Helios**) — быстрый нативный лаунчер Minecraft: Java Edition на Rust + Tauri 2 с собственным каталогом модов **SolsticeMods**, встроенным движком оптимизации, поддержкой Modrinth и CurseForge, импортом сборок и обменом кодами. Монохромная «обсерватория сборок»: все версии и загрузчики из официальных источников, изолированные инстансы, живые WebGL-шейдеры.
 
-> Неофициальный проект. Не связан с Mojang Studios, Microsoft, Modrinth, Fabric, Quilt, MinecraftForge или NeoForged. Для игры нужна лицензионная копия Minecraft: Java Edition.
+> **Почему сменили название:** мы правда не хотели убирать имя Helios, но нашли уже существующий известный Minecraft-лаунчер на Electron с тем же названием (`dscalzi/HeliosLauncher`). Чтобы никого не путать и не давать повода для обвинений в копировании, с версии `1.0.8` проект переехал на **Perihel**. Весь код свой (Rust + Tauri). Старые папки `%APPDATA%\Helios`, `helios.json`, `.helios/` и коды `HELIOS1-...` подхватываются автоматически.
 
-![Экран запуска Helios](docs/screenshots/launch.jpg)
+> Неофициальный проект. Не связан с Mojang Studios, Microsoft, Modrinth, CurseForge, Fabric, Quilt, MinecraftForge, NeoForged или `dscalzi/HeliosLauncher`. Для игры нужна лицензионная копия Minecraft: Java Edition.
+
+![Экран запуска Perihel](docs/screenshots/launch.jpg)
 
 Второй стиль, в духе Minecraft:
 
-![Экран запуска Helios в стиле Minecraft](docs/screenshots/launch-minecraft.jpg)
+![Экран запуска Perihel в стиле Minecraft](docs/screenshots/launch-minecraft.jpg)
 
 Выбор стиля в настройках:
 
@@ -60,11 +62,11 @@ npm run preview      # веб-превью интерфейса с мок-дан
    - **Локальный профиль** — введите ник, подтвердите наличие лицензии. Подходит для офлайна.
    - **Microsoft** — нужен собственный Azure Client ID (см. ниже), затем одноразовый код на сайте Microsoft.
 2. Создайте инстанс: «Инстансы → Новый инстанс» или «Версии → Инстанс». Выберите версию и загрузчик.
-3. Нажмите «Играть». Helios сам скачает клиент, библиотеки, ресурсы и Java для этой версии. При первом запуске современной версии это обычно 400–700 МБ.
+3. Нажмите «Играть». Perihel сам скачает клиент, библиотеки, ресурсы и Java для этой версии. При первом запуске современной версии это обычно 400–700 МБ.
 
 ## Microsoft-вход: настройка Azure Client ID
 
-Helios не встраивает чужой идентификатор приложения: вход выполняется через ваше собственное публичное приложение Microsoft Entra ID (Azure AD).
+Perihel не встраивает чужой идентификатор приложения: вход выполняется через ваше собственное публичное приложение Microsoft Entra ID (Azure AD).
 
 1. В [портале Azure](https://portal.azure.com) откройте **Microsoft Entra ID → App registrations → New registration**.
 2. Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**.
@@ -73,15 +75,15 @@ Helios не встраивает чужой идентификатор прил�
 5. В **API permissions → Add a permission → APIs my organization uses** найдите `XboxLive` (или добавьте область вручную): нужны `XboxLive.signin` и `offline_access` (openid/profile подключаются автоматически).
 6. Вставьте Client ID в «Настройки → Аккаунт» или в окно профиля. Также поддерживается переменная окружения `HELIOS_MS_CLIENT_ID`.
 
-После подтверждения кода на `https://www.microsoft.com/link` Helios получает токены Xbox Live → XSTS → Minecraft Services, проверяет наличие Java Edition в `entitlements/mcstore` и профиль игрока. Access/refresh-токены живут только в памяти процесса: после перезапуска лаунчера вход нужно повторить. Пароль Microsoft вводится только на сайте Microsoft.
+После подтверждения кода на `https://www.microsoft.com/link` Perihel получает токены Xbox Live → XSTS → Minecraft Services, проверяет наличие Java Edition в `entitlements/mcstore` и профиль игрока. Access/refresh-токены живут только в памяти процесса: после перезапуска лаунчера вход нужно повторить. Пароль Microsoft вводится только на сайте Microsoft.
 
 ## Где что лежит
 
-По умолчанию: `%APPDATA%\Helios` (переопределяется переменной `HELIOS_HOME`).
+По умолчанию: `%APPDATA%\Perihel` (или существующая `%APPDATA%\Helios` при обновлении со старой версии; переопределяется переменными `PERIHEL_HOME` / `HELIOS_HOME`).
 
 ```
-%APPDATA%\Helios\
-├─ helios.json                 настройки, инстансы, активный профиль (без токенов)
+%APPDATA%\Perihel\ (или %APPDATA%\Helios\)
+├─ perihel.json (или helios.json)  настройки, инстансы, активный профиль (без токенов)
 ├─ cache\                      манифест версий, установщики, .mrpack
 ├─ meta\versions\              кэш JSON версий Mojang
 ├─ instances\<id>\             мир инстанса: mods, resourcepacks, shaderpacks, saves, logs, .helios
@@ -159,7 +161,7 @@ cargo test --test core_logic online_ -- --ignored --nocapture --test-threads=1
 ## Ограничения и честные примечания
 
 - Целевая платформа — Windows 10/11 x64; на других ОС команды открытия папок/ссылок и остановки процесса не реализованы.
-- Все версии не скачиваются заранее: 936 версий с ресурсами и Java заняли бы десятки гигабайт. Helios хранит полный каталог метаданных и скачивает выбранную версию по требованию — обычно за 1–4 минуты в зависимости от канала.
+- Все версии не скачиваются заранее: 936 версий с ресурсами и Java заняли бы десятки гигабайт. Perihel хранит полный каталог метаданных и скачивает выбранную версию по требованию — обычно за 1–4 минуты в зависимости от канала.
 - Forge и NeoForge устанавливаются штатными установщиками: если их серверы или Java-рантайм недоступны, установка завершится понятной ошибкой. Для старых версий используется Java 8 от Mojang.
 - Прогресс подготовки нельзя отменить кнопкой (можно закрыть лаунчер; `.part`-файлы будут перезаписаны при следующей попытке).
 - Microsoft-вход требует собственного Azure Client ID; автоматическая регистрация приложения невозможна. Сессия не сохраняется между перезапусками.
@@ -169,14 +171,14 @@ cargo test --test core_logic online_ -- --ignored --nocapture --test-threads=1
 
 ## Лицензия проекта
 
-Исходный код Helios распространяется под лицензией **GNU General Public License v3.0 (GPL-3.0)** — см. файл [LICENSE](LICENSE).  
-Copyright (C) 2026 `mikkya2123-ship-it`. Любые форки и производные сборки также должны распространяться с открытым исходным кодом под GPL-3.0.
+Исходный код Perihel (ранее Helios) распространяется под лицензией **GNU General Public License v3.0 (GPL-3.0)** — см. файл [LICENSE](LICENSE).  
+Copyright (C) 2026–2027 `mikkya2123-ship-it`. Любые форки и производные сборки также должны распространяться с открытым исходным кодом под GPL-3.0.
 
-Официальный Telegram-канал с обновлениями: https://t.me/helios_launcher
+Официальный Telegram-канал с обновлениями: https://t.me/perihel_launcher
 
 ## Лицензии и благодарности
 
-- Шрифты **Unbounded**, **Golos Text** и **Monocraft** распространяются по SIL Open Font License 1.1; тексты лицензий лежат в `src/assets/fonts/`. Текстуры земли и камня нарисованы процедурно для Helios.
-- Набор иконок и миниатюры инстансов нарисованы для Helios как SVG-модуль `src/js/icons.js`.
+- Шрифты **Unbounded**, **Golos Text** и **Monocraft** распространяются по SIL Open Font License 1.1; тексты лицензий лежат в `src/assets/fonts/`. Текстуры земли и камня нарисованы процедурно для Perihel.
+- Набор иконок и миниатюры инстансов нарисованы для Perihel как SVG-модуль `src/js/icons.js`.
 - Идея и математика Liquid Glass опираются на открытые реализации `shuding/liquid-glass` (SVG-шейдер смещения), `rdev/liquid-glass-react` (преломление только по кромке, хроматическая аберрация, упругость), `millkivey/liquid-glass` (профиль кромки, закон Снеллиуса и тангенциальная карта для цветного расщепления) и `samasante/liquid-glass` (SDF и свет по кромке), распространяемые по MIT; код в `src/js/glass.js` написан с нуля для vanilla JS и адаптирован под монохромный интерфейс.
 - Данные: Mojang API, Fabric Meta, Quilt Meta, MinecraftForge Maven, NeoForged Maven, Modrinth API.

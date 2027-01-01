@@ -269,7 +269,7 @@ export function openLauncherImportModal(ctx, initialTab = 'launchers', onDone) {
           <h3 class="sub-head">${t(`Параметры переноса: ${esc(selectedInst.name)}`, `Import settings: ${esc(selectedInst.name)}`)}</h3>
           <div class="imp-grid">
             <div class="field">
-              <label class="field-label" for="ext-name">${t('Название в Helios', 'Name in Helios')}</label>
+              <label class="field-label" for="ext-name">${t('Название в Perihel', 'Name in Perihel')}</label>
               <input class="input" id="ext-name" maxlength="60" value="${esc(selectedInst.name)}">
             </div>
             <div class="field">
@@ -297,7 +297,7 @@ export function openLauncherImportModal(ctx, initialTab = 'launchers', onDone) {
             <label class="checkbox-row"><input type="checkbox" id="ext-srv" ${selectedInst.hasServersDat ? 'checked' : ''}> servers.dat</label>
           </div>
           <div style="display:flex;justify-content:flex-end;margin-top:12px">
-            <button type="button" class="btn btn-primary" data-do-ext-import ${busy ? 'disabled' : ''}>${busy ? icon('refresh', 15, 'spin') : icon('check', 15)} ${t('Перенести в Helios', 'Import to Helios')}</button>
+            <button type="button" class="btn btn-primary" data-do-ext-import ${busy ? 'disabled' : ''}>${busy ? icon('refresh', 15, 'spin') : icon('check', 15)} ${t('Перенести в Perihel', 'Import to Perihel')}</button>
           </div>
         </div>`
       : '';
@@ -320,8 +320,8 @@ export function openLauncherImportModal(ctx, initialTab = 'launchers', onDone) {
     const pv = sharePreview;
     return `
       <div class="field">
-        <label class="field-label" for="imp-share-code">${t('Вставьте код друга (HELIOS1-...)', 'Paste friend’s code (HELIOS1-...)')}</label>
-        <textarea class="textarea" id="imp-share-code" rows="3" spellcheck="false" placeholder="HELIOS1-...">${esc(shareCode)}</textarea>
+        <label class="field-label" for="imp-share-code">${t('Вставьте код друга (PERIHEL1-... или старый HELIOS1-...)', 'Paste friend’s code (PERIHEL1-... or legacy HELIOS1-...)')}</label>
+        <textarea class="textarea" id="imp-share-code" rows="3" spellcheck="false" placeholder="PERIHEL1-...">${esc(shareCode)}</textarea>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-ghost btn-sm" data-preview-code>${icon('search', 14)} ${t('Разобрать код', 'Parse code')}</button>
@@ -333,7 +333,7 @@ export function openLauncherImportModal(ctx, initialTab = 'launchers', onDone) {
               <h3 class="sub-head">${esc(pv.name)} <span class="tag">${pv.sourceKind === 'file' ? '.hpack' : t('код', 'code')}</span></h3>
               <p class="field-hint">Minecraft <strong>${esc(pv.mcVersion)}</strong> · <strong>${esc(loaderLabel(pv.loader))}</strong>${pv.loaderVersion ? ` ${esc(pv.loaderVersion)}` : ''} · ${t(`модов: ${pv.modCount} (Modrinth: ${pv.modrinthCount}, CurseForge: ${pv.curseforgeCount}, вручную: ${pv.unknownCount})`, `${pv.modCount} mods (Modrinth: ${pv.modrinthCount}, CurseForge: ${pv.curseforgeCount}, manual: ${pv.unknownCount})`)}${pv.configCount ? ` · ${t(`конфигов: ${pv.configCount}`, `${pv.configCount} configs`)}` : ''}</p>
               <div class="field" style="margin-top:8px">
-                <label class="field-label" for="imp-share-name">${t('Название в Helios', 'Name in Helios')}</label>
+                <label class="field-label" for="imp-share-name">${t('Название в Perihel', 'Name in Perihel')}</label>
                 <input class="input" id="imp-share-name" maxlength="60" value="${esc(pv.name)}">
               </div>
               ${pv.server ? `<label class="checkbox-row"><input type="checkbox" id="imp-share-srv" checked> ${t(`Добавить сервер «${esc(pv.server.name)}» (<code>${esc(pv.server.address)}</code>) в список и servers.dat`, `Add server “${esc(pv.server.name)}” (<code>${esc(pv.server.address)}</code>) to list and servers.dat`)}</label>` : ''}
@@ -350,8 +350,8 @@ export function openLauncherImportModal(ctx, initialTab = 'launchers', onDone) {
     return `<div class="imp-config">
       <h3 class="sub-head">${t('Импорт архива .mrpack или CurseForge .zip', 'Import .mrpack or CurseForge .zip archive')}</h3>
       <p class="field-hint" style="margin-bottom:14px">${t(
-        'Helios автоматически распознаёт формат архива. Для модпаков CurseForge (.zip с <code>manifest.json</code>) копируется <code>overrides/</code>, моды докачиваются через CurseForge API (проверяются по SHA-1), а если автор запретил API или ключ не задан — вы получите удобный список прямых ссылок.',
-        'Helios auto-detects the archive format. For CurseForge modpacks (.zip with <code>manifest.json</code>), <code>overrides/</code> is extracted, mods download via the CurseForge API (SHA-1 verified), and any blocked or unconfigured files are listed with direct manual download links.',
+        'Perihel автоматически распознаёт формат архива. Для модпаков CurseForge (.zip с <code>manifest.json</code>) копируется <code>overrides/</code>, моды докачиваются через CurseForge API (проверяются по SHA-1), а если автор запретил API или ключ не задан — вы получите удобный список прямых ссылок.',
+        'Perihel auto-detects the archive format. For CurseForge modpacks (.zip with <code>manifest.json</code>), <code>overrides/</code> is extracted, mods download via the CurseForge API (SHA-1 verified), and any blocked or unconfigured files are listed with direct manual download links.',
       )}</p>
       <button type="button" class="btn btn-primary" data-do-auto-pack ${busy ? 'disabled' : ''}>${busy ? icon('refresh', 15, 'spin') : icon('archive', 15)} ${t('Выбрать .mrpack или .zip', 'Pick .mrpack or .zip')}</button>
     </div>`;

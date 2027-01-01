@@ -509,7 +509,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
     if (disableCount) batchParts.push(t(`отключит проблемные (${disableCount})`, `disable broken ones (${disableCount})`));
     if (autoCandidates.length) batchParts.push(t(`уберёт лишние (${autoCandidates.length})`, `remove unnecessary ones (${autoCandidates.length})`));
     const batchDesc = batchParts.length
-      ? t(`Helios ${batchParts.join(', ')} — всё обратимо.`, `Helios will ${batchParts.join(', ')} — everything is reversible.`)
+      ? t(`Perihel ${batchParts.join(', ')} — всё обратимо.`, `Perihel will ${batchParts.join(', ')} — everything is reversible.`)
       : t('Применит все найденные исправления одним нажатием.', 'Applies all detected fixes in one click.');
 
     const batchBarHtml = autoCount >= 2
@@ -544,7 +544,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
             <div class="crash-issue-body">
               <h3>${t(`Нужна версия ${esc(vf.targetVersion)} мода «${esc(vf.slug)}»`, `Version ${esc(vf.targetVersion)} of “${esc(vf.slug)}” required`)}</h3>
               <p class="crash-summary">${t(`На сервере установлена версия <strong>${esc(vf.targetVersion)}</strong> (найдено в <code>debug.log</code>), а в сборке стоит другая.`, `The server runs version <strong>${esc(vf.targetVersion)}</strong> (found in <code>debug.log</code>), while your instance has a different one.`)}</p>
-              <p class="crash-detail">${t(`Helios скачает точную версию с Modrinth для ${esc(inst.loader)} ${esc(inst.versionId)} и перенесёт старый файл в отключённые.`, `Helios will download the exact version from Modrinth for ${esc(inst.loader)} ${esc(inst.versionId)} and move the old file to disabled mods.`)}</p>
+              <p class="crash-detail">${t(`Perihel скачает точную версию с Modrinth для ${esc(inst.loader)} ${esc(inst.versionId)} и перенесёт старый файл в отключённые.`, `Perihel will download the exact version from Modrinth for ${esc(inst.loader)} ${esc(inst.versionId)} and move the old file to disabled mods.`)}</p>
               <div class="crash-actions">
                 <button type="button" class="btn btn-primary btn-sm" data-fix-kind="install_mod" data-fix-payload="${esc(vf.slug)}" data-fix-version="${esc(vf.targetVersion)}">${icon('zap', 13)} ${t(`Поставить ${esc(vf.targetVersion)}`, `Install ${esc(vf.targetVersion)}`)}</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-fix-kind="search_mod" data-fix-payload="${esc(vf.slug)}">${icon('search', 13)} ${t('Выбрать версию', 'Choose version')}</button>
@@ -569,7 +569,7 @@ export async function openCrashModal(ctx, instanceId, exitCode = null) {
             <div class="crash-issue-body">
               <h3>${t(`Сервер требует мод «${esc(slug)}»`, `Server requires mod “${esc(slug)}”`)}</h3>
               <p class="crash-summary">${t(`В свежем логе подключения не хватает мода <strong>${esc(slug)}</strong>.`, `The latest connection log reports missing mod <strong>${esc(slug)}</strong>.`)}</p>
-              <p class="crash-detail">${t(`Helios скачает подходящую версию для ${esc(inst.loader)} ${esc(inst.versionId)} вместе с зависимостями.`, `Helios will download a matching version for ${esc(inst.loader)} ${esc(inst.versionId)} along with its dependencies.`)}</p>
+              <p class="crash-detail">${t(`Perihel скачает подходящую версию для ${esc(inst.loader)} ${esc(inst.versionId)} вместе с зависимостями.`, `Perihel will download a matching version for ${esc(inst.loader)} ${esc(inst.versionId)} along with its dependencies.`)}</p>
               <div class="crash-actions"><button type="button" class="btn btn-primary btn-sm" data-fix-kind="install_mod" data-fix-payload="${esc(slug)}">${icon('zap', 13)} ${t(`Поставить «${esc(slug)}»`, `Install “${esc(slug)}”`)}</button></div>
             </div>
           </article>`)

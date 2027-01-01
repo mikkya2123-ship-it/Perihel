@@ -22,6 +22,10 @@ use crate::core::modrinth::{
     self, InstalledMod, ModBackupInfo, ModUpdateCandidate, ModUpdateOutcome, ModpackMeta,
     ModrinthProject, ModrinthSearchResult, ModrinthVersion, PresetOutcome,
 };
+use crate::core::optimizer::{
+    self, ApplyOptimizationResult, InstanceOptimizationReport, OptimizationConfig,
+    OptimizationLevel, RollbackOptimizationResult,
+};
 use crate::core::paths::Paths;
 use crate::core::prepare;
 use crate::core::progress::Progress;
@@ -183,6 +187,26 @@ pub struct CreateInstanceInput {
     pub memory_mb: Option<u32>,
     #[serde(default)]
     pub resolution: Option<Resolution>,
+    #[serde(default)]
+    pub optimization_level: Option<OptimizationLevel>,
+}
+
+fn default_optimization_for_settings(
+    settings: &crate::core::models::Settings,
+    override_level: Option<OptimizationLevel>,
+) -> OptimizationConfig {
+    let level = override_level.unwrap_or(if settings.optimize_jvm {
+        settings.default_optimization_level
+    } else {
+        OptimizationLevel::Off
+    });
+    OptimizationConfig {
+        level: Some(level),
+        force_discrete_gpu: settings.auto_discrete_gpu,
+        process_boost: settings.auto_process_boost,
+        sleep_launcher: settings.sleep_launcher_during_game,
+        ..OptimizationConfig::default()
+    }
 }
 
 fn valid_loader(loader: &str) -> bool {
@@ -281,7 +305,11 @@ fn create_instance(state: State<'_, AppState>, input: CreateInstanceInput) -> Re
             playtime_secs: 0,
             launch_count: 0,
             skin_id: None,
-            optimize_jvm: settings.optimize_jvm,
+            optimize_jvm: {
+                let opt = default_optimization_for_settings(&settings, input.optimization_level);
+                opt.effective_level(settings.optimize_jvm) != OptimizationLevel::Off
+            },
+            optimization: default_optimization_for_settings(&settings, input.optimization_level),
             custom_jvm_args: Vec::new(),
             resolution: input.resolution,
             notes: String::new(),
@@ -362,6 +390,11 @@ fn update_instance(
         slot.memory_mb = input.memory_mb.clamp(512, 65536);
         slot.resolution = input.resolution;
         slot.optimize_jvm = input.optimize_jvm;
+        if !input.optimize_jvm {
+            slot.optimization.level = Some(OptimizationLevel::Off);
+        } else if slot.optimization.effective_level(true) == OptimizationLevel::Off {
+            slot.optimization.level = Some(OptimizationLevel::Balanced);
+        }
         slot.custom_jvm_args = args;
         slot.notes = input.notes.trim().to_string();
         if let Some(sid) = &input.skin_id {
@@ -767,6 +800,14 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub ms_client_id: String,
     pub optimize_jvm: bool,
+    #[serde(default)]
+    pub default_optimization_level: Option<OptimizationLevel>,
+    #[serde(default)]
+    pub sleep_launcher_during_game: Option<bool>,
+    #[serde(default)]
+    pub auto_discrete_gpu: Option<bool>,
+    #[serde(default)]
+    pub auto_process_boost: Option<bool>,
     pub liquid_glass: bool,
     pub reduce_motion: bool,
     #[serde(default)]
@@ -930,6 +971,18 @@ fn save_settings(state: State<'_, AppState>, patch: SettingsPatch) -> Result<Boo
         settings.java_path = java_path;
         settings.ms_client_id = client_id;
         settings.optimize_jvm = patch.optimize_jvm;
+        if let Some(lvl) = patch.default_optimization_level {
+            settings.default_optimization_level = lvl;
+        }
+        if let Some(v) = patch.sleep_launcher_during_game {
+            settings.sleep_launcher_during_game = v;
+        }
+        if let Some(v) = patch.auto_discrete_gpu {
+            settings.auto_discrete_gpu = v;
+        }
+        if let Some(v) = patch.auto_process_boost {
+            settings.auto_process_boost = v;
+        }
         settings.liquid_glass = patch.liquid_glass;
         settings.reduce_motion = patch.reduce_motion;
         if let Some(show_cosmos) = patch.show_cosmos {
@@ -1121,6 +1174,13 @@ async fn launch_inner(
         .await;
     }
 
+    let opt_level = instance.optimization.effective_level(instance.optimize_jvm);
+    let opt_cfg = instance.optimization.clone();
+    if opt_level != OptimizationLevel::Off && opt_cfg.force_discrete_gpu {
+        let _ = optimizer::ensure_discrete_gpu_pref(&state.paths, &prepared.java.java_exe);
+    }
+    let gpu_pref_status = optimizer::gpu_pref_status(&prepared.java.java_exe);
+
     let plan = launch::build_launch_plan(
         &state.paths,
         &instance,
@@ -1136,6 +1196,34 @@ async fn launch_inner(
         let _ = child.start_kill();
         return Err(AppError::msg("Не удалось получить PID процесса Minecraft"));
     };
+    let process_boost = optimizer::apply_process_boost(pid, opt_level, opt_cfg.process_boost);
+    let sys_mem = crate::core::system::detect_system_memory();
+    let logical_cores = std::thread::available_parallelism()
+        .map(|n| n.get() as u32)
+        .unwrap_or(4);
+    let jvm_summary = optimizer::build_jvm_plan(
+        &instance,
+        prepared.resolved.jvm_major(),
+        logical_cores,
+        sys_mem.available_mb,
+    );
+    optimizer::save_last_launch_report(
+        &state.paths,
+        &instance.id,
+        optimizer::LastLaunchReport {
+            timestamp: Utc::now().to_rfc3339(),
+            level: opt_level,
+            gc_mode: jvm_summary.resolved_gc.clone(),
+            initial_mb: jvm_summary.initial_mb,
+            max_mb: jvm_summary.max_mb,
+            jvm_major: prepared.resolved.jvm_major(),
+            flag_count: jvm_summary.flags.len(),
+            gpu_pref_status: gpu_pref_status.clone(),
+            process_boost: process_boost.clone(),
+            sleep_launcher: opt_cfg.sleep_launcher && settings.sleep_launcher_during_game,
+            options_tuned: opt_cfg.applied_options_at.is_some(),
+        },
+    );
     let started_at = Utc::now().timestamp();
     let redact_token = if fresh_session.kind == "microsoft" && fresh_session.access_token.len() > 8 {
         Some(fresh_session.access_token.clone())
@@ -1171,7 +1259,7 @@ async fn launch_inner(
     let log_file = if tokio::fs::create_dir_all(&log_dir).await.is_ok() {
         let log_path = log_dir.join(format!("helios-{}-{pid}.log", Utc::now().format("%Y%m%d-%H%M%S")));
         let header = format!(
-            "Helios {LAUNCHER_VERSION}\nИнстанс: {}\nВерсия: {}\nJava: {}\n\n",
+            "Perihel {LAUNCHER_VERSION}\nИнстанс: {}\nВерсия: {}\nJava: {}\n\n",
             instance.name,
             prepared.resolved.id,
             prepared.java.java_exe.display()
@@ -1306,7 +1394,17 @@ async fn launch_inner(
     progress.done("Игра запущена");
     let _ = app.emit(
         "game-started",
-        json!({ "instanceId": instance.id, "pid": pid, "startedAt": started_at }),
+        json!({
+            "instanceId": instance.id,
+            "pid": pid,
+            "startedAt": started_at,
+            "sleepLauncher": opt_cfg.sleep_launcher && settings.sleep_launcher_during_game,
+            "optimizationLevel": opt_level.as_str(),
+            "gcMode": jvm_summary.resolved_gc,
+            "priorityApplied": process_boost.priority_applied,
+            "powerThrottlingDisabled": process_boost.power_throttling_disabled,
+            "gpuPrefStatus": gpu_pref_status
+        }),
     );
     Ok(())
 }
@@ -1780,6 +1878,7 @@ async fn install_modpack(
                 launch_count: 0,
                 skin_id: None,
                 optimize_jvm: settings.optimize_jvm,
+                optimization: default_optimization_for_settings(&settings, None),
                 custom_jvm_args: Vec::new(),
                 resolution: None,
                 notes: format!("Модпак «{}» · {}", plan.project_title, plan.version_number),
@@ -2034,7 +2133,7 @@ async fn skins_apply(
     let message = if applied_online {
         "Скин загружен и применён в вашем Microsoft-аккаунте Minecraft.".to_string()
     } else {
-        "Скин сохранён локально и автоматически подключится в одиночном мире при запуске игры (через ресурспак Helios или CustomSkinLoader/OfflineSkins). Для отображения другим на онлайн-серверах нужен вход через Microsoft.".to_string()
+        "Скин сохранён локально и автоматически подключится в одиночном мире при запуске игры (через ресурспак Perihel или CustomSkinLoader/OfflineSkins). Для отображения другим на онлайн-серверах нужен вход через Microsoft.".to_string()
     };
     Ok(ApplySkinOutcome {
         applied_online,
@@ -3553,6 +3652,7 @@ async fn import_instance_mrpack(
                 launch_count: 0,
                 skin_id: None,
                 optimize_jvm: settings.optimize_jvm,
+                optimization: default_optimization_for_settings(&settings, None),
                 custom_jvm_args: Vec::new(),
                 resolution: None,
                 notes: if plan.summary.trim().is_empty() {
@@ -3598,6 +3698,137 @@ async fn import_instance_mrpack(
             Err(msg)
         }
     }
+}
+
+fn resolve_existing_java_for_instance(
+    paths: &Paths,
+    settings: &crate::core::models::Settings,
+    instance: &Instance,
+) -> (Option<std::path::PathBuf>, Option<u32>) {
+    if let Some(custom) = settings.java_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let p = std::path::PathBuf::from(custom);
+        let exe = if p.is_file() {
+            Some(p)
+        } else {
+            let cand = p.join("bin").join("java.exe");
+            if cand.is_file() { Some(cand) } else { None }
+        };
+        if let Some(e) = exe {
+            return (Some(e), None);
+        }
+    }
+    let major = crate::core::versions::infer_java_major(&instance.version_id);
+    let comp = crate::core::versions::runtime_component_for(major);
+    if crate::core::java::runtime_ready(paths, comp) {
+        return (
+            Some(crate::core::java::runtime_java_exe(paths, comp)),
+            Some(major),
+        );
+    }
+    (None, Some(major))
+}
+
+#[tauri::command]
+fn get_instance_optimization(
+    state: State<'_, AppState>,
+    instance_id: String,
+) -> Result<InstanceOptimizationReport, String> {
+    let inst = state
+        .find_instance(&instance_id)
+        .ok_or_else(|| "Инстанс не найден".to_string())?;
+    let settings = state.settings_snapshot();
+    let (java_exe, jvm_major) = resolve_existing_java_for_instance(&state.paths, &settings, &inst);
+    Ok(optimizer::build_report(
+        &state.paths,
+        &inst,
+        java_exe.as_deref(),
+        jvm_major,
+    ))
+}
+
+#[tauri::command]
+fn preview_instance_optimization(
+    state: State<'_, AppState>,
+    instance_id: String,
+    config: OptimizationConfig,
+) -> Result<InstanceOptimizationReport, String> {
+    let mut inst = state
+        .find_instance(&instance_id)
+        .ok_or_else(|| "Инстанс не найден".to_string())?;
+    let level = config.effective_level(inst.optimize_jvm);
+    inst.optimization = config;
+    inst.optimization.level = Some(level);
+    inst.optimize_jvm = level != OptimizationLevel::Off;
+    let settings = state.settings_snapshot();
+    let (java_exe, jvm_major) = resolve_existing_java_for_instance(&state.paths, &settings, &inst);
+    Ok(optimizer::build_report(
+        &state.paths,
+        &inst,
+        java_exe.as_deref(),
+        jvm_major,
+    ))
+}
+
+#[tauri::command]
+fn apply_instance_optimization(
+    state: State<'_, AppState>,
+    instance_id: String,
+    config: OptimizationConfig,
+) -> Result<ApplyOptimizationResult, String> {
+    if state.is_running(&instance_id) {
+        return Err("Закройте Minecraft перед применением оптимизации и правкой options.txt.".into());
+    }
+    let settings = state.settings_snapshot();
+    let (result, snapshot) = {
+        let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let slot = guard
+            .store
+            .instances
+            .iter_mut()
+            .find(|i| i.id == instance_id)
+            .ok_or_else(|| "Инстанс не найден".to_string())?;
+        let (java_exe, jvm_major) = resolve_existing_java_for_instance(&state.paths, &settings, slot);
+        let res = to_err(optimizer::apply_instance_optimization(
+            &state.paths,
+            slot,
+            config,
+            java_exe.as_deref(),
+            jvm_major,
+        ))?;
+        (res, guard.store.clone())
+    };
+    to_err(state.write_store(&snapshot))?;
+    Ok(result)
+}
+
+#[tauri::command]
+fn rollback_instance_optimization(
+    state: State<'_, AppState>,
+    instance_id: String,
+) -> Result<RollbackOptimizationResult, String> {
+    if state.is_running(&instance_id) {
+        return Err("Закройте Minecraft перед откатом настроек.".into());
+    }
+    let settings = state.settings_snapshot();
+    let (result, snapshot) = {
+        let mut guard = state.runtime.lock().map_err(|_| lock_err().to_string())?;
+        let slot = guard
+            .store
+            .instances
+            .iter_mut()
+            .find(|i| i.id == instance_id)
+            .ok_or_else(|| "Инстанс не найден".to_string())?;
+        let (java_exe, jvm_major) = resolve_existing_java_for_instance(&state.paths, &settings, slot);
+        let res = to_err(optimizer::rollback_instance_optimization(
+            &state.paths,
+            slot,
+            java_exe.as_deref(),
+            jvm_major,
+        ))?;
+        (res, guard.store.clone())
+    };
+    to_err(state.write_store(&snapshot))?;
+    Ok(result)
 }
 
 #[tauri::command]
@@ -3747,6 +3978,7 @@ async fn import_external_instance(
             launch_count: 0,
             skin_id: None,
             optimize_jvm: settings.optimize_jvm,
+            optimization: default_optimization_for_settings(&settings, None),
             custom_jvm_args: Vec::new(),
             resolution: None,
             notes: if opts.source_label.trim().is_empty() {
@@ -3835,6 +4067,7 @@ async fn import_modpack_auto(
                     launch_count: 0,
                     skin_id: None,
                     optimize_jvm: settings.optimize_jvm,
+                    optimization: default_optimization_for_settings(&settings, None),
                     custom_jvm_args: Vec::new(),
                     resolution: None,
                     notes: if plan.author.is_empty() {
@@ -3919,6 +4152,7 @@ async fn import_modpack_auto(
             launch_count: 0,
             skin_id: None,
             optimize_jvm: settings.optimize_jvm,
+            optimization: default_optimization_for_settings(&settings, None),
             custom_jvm_args: Vec::new(),
             resolution: None,
             notes: if plan.summary.trim().is_empty() {
@@ -4047,7 +4281,7 @@ async fn share_export_file(
     let chosen = tokio::task::spawn_blocking(move || {
         system::pick_save_file_dialog(
             "Сохранить лёгкий файл сборки (.hpack)",
-            "Сборка Helios (*.hpack)|*.hpack",
+            "Сборка Perihel (*.hpack)|*.hpack",
             "hpack",
             &default_name,
         )
@@ -4106,8 +4340,8 @@ fn share_preview_code(code: String) -> Result<SharePackPreview, String> {
 async fn share_preview_file() -> Result<Option<ShareFilePreviewOutcome>, String> {
     let chosen = tokio::task::spawn_blocking(|| {
         system::pick_open_file_dialog(
-            "Открыть файл сборки Helios (.hpack)",
-            "Сборка Helios (*.hpack;*.zip)|*.hpack;*.zip|Все файлы (*.*)|*.*",
+            "Открыть файл сборки Perihel (.hpack)",
+            "Сборка Perihel (*.hpack;*.zip)|*.hpack;*.zip|Все файлы (*.*)|*.*",
         )
     })
     .await
@@ -4178,10 +4412,11 @@ async fn share_import(
             launch_count: 0,
             skin_id: None,
             optimize_jvm: settings.optimize_jvm,
+            optimization: default_optimization_for_settings(&settings, None),
             custom_jvm_args: Vec::new(),
             resolution: None,
             notes: if pack.notes.trim().is_empty() {
-                "Установлено по коду / файлу Helios".into()
+                "Установлено по коду / файлу Perihel".into()
             } else {
                 pack.notes.clone()
             },
@@ -4270,7 +4505,7 @@ async fn share_import(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let base = Paths::default_base();
-    let state = AppState::load(base).expect("не удалось инициализировать хранилище Helios");
+    let state = AppState::load(base).expect("не удалось инициализировать хранилище Perihel");
     crate::core::http::init_verified_cache(&state.paths.cache_dir());
     let init_settings = state.settings_snapshot();
     discord_rpc::configure(
@@ -4389,8 +4624,12 @@ pub fn run() {
             share_preview_file,
             share_import,
             discord_rpc_status,
-            set_instance_skin
+            set_instance_skin,
+            get_instance_optimization,
+            preview_instance_optimization,
+            apply_instance_optimization,
+            rollback_instance_optimization
         ])
         .run(tauri::generate_context!())
-        .expect("критическая ошибка при запуске Helios");
+        .expect("критическая ошибка при запуске Perihel");
 }

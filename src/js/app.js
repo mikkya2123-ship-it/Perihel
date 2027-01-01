@@ -125,7 +125,7 @@ function applySettingsToDom() {
   syncAuroraMotion();
   syncMcIslandMotion();
   const rail = document.getElementById('rail');
-  if (rail) rail.setAttribute('aria-label', t('Разделы Helios', 'Helios sections'));
+  if (rail) rail.setAttribute('aria-label', t('Разделы Perihel', 'Perihel sections'));
 }
 
 function syncNewYearOverlay(active) {
@@ -194,13 +194,13 @@ function syncTitlebarUpdateBadge() {
       brand.appendChild(pill);
     }
     pill.innerHTML = `<span class="upd-dot" aria-hidden="true"></span><span>${esc(label)}</span>`;
-    pill.title = t(`Доступна новая версия Helios ${upd.latestVersion} — нажмите для установки`, `Helios ${upd.latestVersion} is available — click to install`);
+    pill.title = t(`Доступна новая версия Perihel ${upd.latestVersion} — нажмите для установки`, `Perihel ${upd.latestVersion} is available — click to install`);
     pill.setAttribute('aria-label', pill.title);
     verBtn.title = pill.title;
     verBtn.setAttribute('aria-label', pill.title);
   } else {
     pill?.remove();
-    verBtn.title = t(`Что нового в Helios ${APP_DISPLAY_VERSION}`, `What’s new in Helios ${APP_DISPLAY_VERSION}`);
+    verBtn.title = t(`Что нового в Perihel ${APP_DISPLAY_VERSION}`, `What’s new in Perihel ${APP_DISPLAY_VERSION}`);
     verBtn.setAttribute('aria-label', t(`Версия ${APP_DISPLAY_VERSION} — что нового`, `Version ${APP_DISPLAY_VERSION} — what’s new`));
   }
 }
@@ -230,7 +230,7 @@ function renderTitlebar() {
   if (brand) {
     if (!brand.dataset.ready) {
       brand.dataset.ready = '1';
-      brand.innerHTML = `<span class="wordmark">Helios</span><button type="button" class="titlebar-version" data-open-changelog>${APP_DISPLAY_VERSION}</button>`;
+      brand.innerHTML = `<span class="wordmark">Perihel</span><button type="button" class="titlebar-version" data-open-changelog>${APP_DISPLAY_VERSION}</button>`;
       brand.addEventListener('click', (event) => {
         const btn = event.target.closest('[data-open-changelog]');
         if (!btn) return;
@@ -1120,22 +1120,43 @@ async function bindBackendEvents() {
     applyProgressUI(payload);
   });
 
+  const sleepingForGames = new Set();
+  const syncLauncherSleep = () => {
+    const enabled = state.data?.settings?.sleepLauncherDuringGame !== false;
+    const sleep = enabled && sleepingForGames.size > 0;
+    const prev = document.body.classList.contains('game-sleeping');
+    if (prev !== sleep) {
+      document.body.classList.toggle('game-sleeping', sleep);
+      document.dispatchEvent(new CustomEvent('helios:sleep-changed', { detail: { sleeping: sleep } }));
+    }
+  };
+
   await listen('game-started', async (payload) => {
     if (!payload?.instanceId) return;
     state.running.set(payload.instanceId, { pid: payload.pid, startedAt: payload.startedAt });
+    if (payload.sleepLauncher !== false) sleepingForGames.add(payload.instanceId);
+    syncLauncherSleep();
     if (state.playTask && state.playTask.instanceId === payload.instanceId) state.playTask = null;
     state.logsOpen = state.logsOpen || null;
     document.body.classList.remove('is-launching');
     await refreshBootstrap(false);
+    syncLauncherSleep();
     if (state.route === 'launch' || state.route === 'instances') renderView({ keepScroll: false });
     const inst = state.data.instances.find((i) => i.id === payload.instanceId);
-    toast(t(`Minecraft запущен${inst ? ` · «${inst.name}»` : ''}.`, `Minecraft launched${inst ? ` · “${inst.name}”` : ''}.`), 'success', 4200);
+    const boostBits = [];
+    if (payload.gcMode && payload.gcMode !== 'default' && payload.gcMode !== 'custom') boostBits.push(payload.gcMode.toUpperCase());
+    if (payload.powerThrottlingDisabled) boostBits.push(t('EcoQoS выкл.', 'EcoQoS off'));
+    if (payload.gpuPrefStatus === 'high_performance') boostBits.push(t('дискр. GPU', 'dGPU'));
+    const extra = boostBits.length ? ` · ${boostBits.join(', ')}` : '';
+    toast(t(`Minecraft запущен${inst ? ` · «${inst.name}»` : ''}${extra}.`, `Minecraft launched${inst ? ` · “${inst.name}”` : ''}${extra}.`), 'success', 4800);
   });
 
   await listen('game-exit', async (payload) => {
     if (!payload?.instanceId) return;
     const wasStopping = state.stopping.delete(payload.instanceId);
     state.running.delete(payload.instanceId);
+    sleepingForGames.delete(payload.instanceId);
+    syncLauncherSleep();
     await refreshBootstrap(false);
     if (state.route === 'launch' || state.route === 'instances') renderView({ keepScroll: true });
     if (wasStopping) toast(t('Игра остановлена.', 'Game stopped.'), 'info');
@@ -1316,12 +1337,12 @@ function maybeShowTelemetryNotice() {
     labelledBy: 'telemetry-notice-title',
     html: `<header class="modal-head">
         <div>
-          <h2 id="telemetry-notice-title" class="modal-title">${t('Отчёты об ошибках в Helios', 'Error reporting in Helios')}</h2>
+          <h2 id="telemetry-notice-title" class="modal-title">${t('Отчёты об ошибках в Perihel', 'Error reporting in Perihel')}</h2>
           <p class="modal-sub">${t('Помогают быстрее чинить вылеты и ошибки с модами.', 'Helps fix crashes and mod issues faster.')}</p>
         </div>
       </header>
       <div class="modal-body">
-        <p class="confirm-text">${t('По умолчанию включена отправка обезличенных отчётов при вылете или кике с сервера: версия Minecraft, загрузчик, версия Helios, тип ошибки и очищенный фрагмент лога.', 'Anonymized error reports on crash or server kick are enabled by default: Minecraft version, loader, Helios version, error type, and a scrubbed log snippet.')}</p>
+        <p class="confirm-text">${t('По умолчанию включена отправка обезличенных отчётов при вылете или кике с сервера: версия Minecraft, загрузчик, версия Perihel, тип ошибки и очищенный фрагмент лога.', 'Anonymized error reports on crash or server kick are enabled by default: Minecraft version, loader, Perihel version, error type, and a scrubbed log snippet.')}</p>
         <p class="confirm-text" style="margin-top:8px">${t('<strong>Не отправляются:</strong> никнейм, UUID, токены, IP, email, адреса Aternos и имя пользователя Windows. Вы можете отключить это прямо сейчас или позже в «Настройки».', '<strong>Never sent:</strong> nickname, UUID, tokens, IP, email, Aternos hostnames, or Windows username. You can disable this now or anytime in Settings.')}</p>
       </div>
       <footer class="modal-foot">
@@ -1397,7 +1418,7 @@ async function boot() {
     const view = document.getElementById('view');
     if (view) {
       view.innerHTML = `<section class="view view-narrow"><div class="empty-state" style="margin-top:12vh">
-        <h2>${t('Helios не смог запуститься', 'Helios failed to start')}</h2>
+        <h2>${t('Perihel не смог запуститься', 'Perihel failed to start')}</h2>
         <p>${esc(normalizeError(error))}</p>
         <div class="empty-actions"><button type="button" class="btn btn-primary" id="boot-retry">${t('Попробовать снова', 'Try again')}</button></div>
       </div></section>`;

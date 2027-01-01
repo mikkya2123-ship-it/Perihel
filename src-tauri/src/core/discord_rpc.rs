@@ -127,7 +127,7 @@ mod ipc {
                     "state": a.state_text,
                     "timestamps": { "start": a.start_epoch },
                     "assets": {
-                        "large_text": "Helios Launcher"
+                        "large_text": "Perihel Launcher"
                     }
                 }),
                 None => Value::Null,
@@ -286,7 +286,7 @@ pub fn configure(enabled: bool, client_id: &str) {
 pub fn set_in_launcher() {
     let h = ensure_worker();
     let _ = h.tx.send(RpcCmd::SetActivity(Some(PresenceActivity {
-        details: "В лаунчере Helios".into(),
+        details: "В лаунчере Perihel".into(),
         state_text: "Выбирает сборку".into(),
         start_epoch: chrono::Utc::now().timestamp(),
     })));
@@ -303,7 +303,7 @@ pub fn set_playing(instance_name: &str, version_id: &str, loader: &str, started_
     };
     let name: String = instance_name.trim().chars().take(64).collect();
     let _ = h.tx.send(RpcCmd::SetActivity(Some(PresenceActivity {
-        details: format!("Играет в Helios · {name}"),
+        details: format!("Играет в Perihel · {name}"),
         state_text: format!("Minecraft {version_id} · {clean_loader}"),
         start_epoch: started_at,
     })));

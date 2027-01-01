@@ -53,7 +53,7 @@ export function drawStars() {
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (document.body.classList.contains('reduce-motion')) return;
+      if (document.body.classList.contains('reduce-motion') || document.body.classList.contains('game-sleeping')) return;
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;

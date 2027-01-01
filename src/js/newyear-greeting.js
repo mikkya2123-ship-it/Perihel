@@ -24,7 +24,7 @@ function getGreetingCopy(now = new Date()) {
       'Тёплых каток, стабильного FPS и ноль вылетов в новом году.',
       'Smooth FPS, cozy worlds, and zero crashes in the new year.'
     ),
-    cta: t('В лаунчер', 'Enter Helios'),
+    cta: t('В лаунчер', 'Enter Perihel'),
   };
 }
 
@@ -134,20 +134,20 @@ export function openNewYearGreeting({ onClose, reduceMotion = false } = {}) {
   el.className = 'nyg-overlay';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', t('Новогоднее поздравление Helios', 'Helios New Year Greeting'));
+  el.setAttribute('aria-label', t('Новогоднее поздравление Perihel', 'Perihel New Year Greeting'));
   el.innerHTML = `
     <div class="nyg-grain" aria-hidden="true"></div>
     <canvas class="nyg-snow nyg-snow-back" aria-hidden="true"></canvas>
     <div class="nyg-bg-word" aria-hidden="true">${copy.bgWord}</div>
     <h1 class="nyg-headline">${copy.headlineHtml}</h1>
     <div class="nyg-stage">
-      <img class="nyg-santa" src="./assets/textures/newyear-santa.png" alt="Helios Santa" draggable="false">
+      <img class="nyg-santa" src="./assets/textures/newyear-santa.png" alt="Perihel Santa" draggable="false">
     </div>
     <canvas class="nyg-snow nyg-snow-front" aria-hidden="true"></canvas>
     <button type="button" class="nyg-close" data-nyg-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 18)}</button>
     <div class="nyg-bar">
       <div class="nyg-copy">
-        <span class="nyg-kicker"><span class="nyg-kicker-dot" aria-hidden="true"></span>Helios 1.0.7.addition</span>
+        <span class="nyg-kicker"><span class="nyg-kicker-dot" aria-hidden="true"></span>Perihel 1.0.8</span>
         <p class="nyg-sub">${copy.sub}</p>
       </div>
       <button type="button" class="nyg-enter" data-nyg-close>${copy.cta} ${icon('arrowRight', 15)}</button>

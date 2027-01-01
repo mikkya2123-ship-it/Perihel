@@ -18,7 +18,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
     html: `<header class="modal-head">
         <div>
           <h2 id="modal-title" class="modal-title">${t('Профиль', 'Profile')}</h2>
-          <p class="modal-sub">${t('Играть можно только с лицензионной копией Minecraft: Java Edition. Выберите способ входа. Токены хранятся в памяти до закрытия Helios.', 'You can only play with a licensed copy of Minecraft: Java Edition. Choose a sign-in method. Tokens stay in memory until Helios closes.')}</p>
+          <p class="modal-sub">${t('Играть можно только с лицензионной копией Minecraft: Java Edition. Выберите способ входа. Токены хранятся в памяти до закрытия Perihel.', 'You can only play with a licensed copy of Minecraft: Java Edition. Choose a sign-in method. Tokens stay in memory until Perihel closes.')}</p>
         </div>
         <button type="button" class="icon-btn" data-close aria-label="${t('Закрыть', 'Close')}">${icon('x', 17)}</button>
       </header>
@@ -89,7 +89,7 @@ export function openAccountModal(ctx, { focusMs = false } = {}) {
           ? ''
           : `<div class="auth-block" id="ms-block">
               <h3>${icon('shield', 18)} ${t('Microsoft-аккаунт', 'Microsoft account')} <span class="muted" style="font-weight:400;font-size:11px;letter-spacing:0">${t('лицензия', 'licensed')}</span></h3>
-              <p>${t('Вход по одноразовому коду Microsoft. Пароль вводится только на сайте Microsoft, Helios его не видит. Нужен собственный Azure Client ID типа «Public client» с разрешениями <code>XboxLive.signin</code> и <code>offline_access</code> (для обычных пользователей достаточно Azure Free).', "Sign in with a one-time Microsoft code. Your password is only entered on Microsoft's website — Helios never sees it. Requires your own Azure Client ID (\"Public client\") with <code>XboxLive.signin</code> and <code>offline_access</code> permissions (Azure Free is enough for regular users).")}</p>
+              <p>${t('Вход по одноразовому коду Microsoft. Пароль вводится только на сайте Microsoft, Perihel его не видит. Нужен собственный Azure Client ID типа «Public client» с разрешениями <code>XboxLive.signin</code> и <code>offline_access</code> (для обычных пользователей достаточно Azure Free).', "Sign in with a one-time Microsoft code. Your password is only entered on Microsoft's website — Perihel never sees it. Requires your own Azure Client ID (\"Public client\") with <code>XboxLive.signin</code> and <code>offline_access</code> permissions (Azure Free is enough for regular users).")}</p>
               <div class="field">
                 <label class="field-label" for="ms-client-id">Azure Client ID <span class="optional">${hasClientId ? t('сохранён в настройках', 'saved in settings') : t('GUID приложения', 'app GUID')}</span></label>
                 <input class="input" id="ms-client-id" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="${esc(ctx.data.settings.msClientId || '')}">
